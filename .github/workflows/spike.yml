@@ -27,7 +27,7 @@ jobs:
           cd C:\Users\Public\spike
           '=== admin'; .\spike.exe check C:\Users\Public\spike\admin.dpapi
           '=== standard user'
-          $pw = 'Hx9!' + [guid]::NewGuid().ToString('N').Substring(0,16)
+          $pw = 'Hx9!' + [guid]::NewGuid().ToString('N').Substring(0,10)
           net user homiestest $pw /add | Out-Null
           icacls C:\Users\Public\spike /grant 'homiestest:(OI)(CI)M' | Out-Null
           .\spike.exe asuser homiestest $pw C:\Users\Public\spike\user.txt

@@ -19,6 +19,16 @@ $token | & $exe run $gh auth login --with-token 2>&1 | Select-Object -First 3
 '--- git credential manager'
 $g = (Get-Command git.exe).Source
 "protocol=https`nhost=example.test`nusername=u`npassword=fake`n`n" | & $exe run $g -c credential.helper= -c credential.helper=manager credential approve 2>&1 | Select-Object -First 4
+$env:GCM_CREDENTIAL_STORE = 'dpapi'
+"protocol=https`nhost=example.test`nusername=u`npassword=fake`n`n" | & $exe run $g -c credential.helper= -c credential.helper=manager credential approve 2>&1 | Select-Object -Last 1
+"protocol=https`nhost=example.test`nusername=u`n`n" | & $exe run $g -c credential.helper= -c credential.helper=manager credential fill 2>&1 | Select-String -Pattern 'password=fake|fatal'
+"gcm store in container: $(Test-Path "$box\.gcm\dpapi_store")"
+'--- second container'
+$b3 = Join-Path $env:RUNNER_TEMP 'box3'; New-Item -ItemType Directory -Force "$b3\AppData\Roaming" | Out-Null
+$env:USERPROFILE = $b3; $env:HOME = $b3; $env:APPDATA = "$b3\AppData\Roaming"
+& $exe run $gh auth status 2>&1 | Select-Object -First 1
+"protocol=https`nhost=example.test`nusername=u`n`n" | & $exe run $g -c credential.helper= -c credential.helper=manager -c credential.interactive=false credential fill 2>&1 | Select-Object -Last 1
+$env:USERPROFILE = $box; $env:HOME = $box; $env:APPDATA = "$box\AppData\Roaming"
 '--- jvm with JAVA_TOOL_OPTIONS'
 $env:JAVA_TOOL_OPTIONS = "-Duser.home=$box"
 & "$env:JAVA_HOME\bin\java" -XshowSettings:properties -version 2>&1 | Select-String 'user.home'
