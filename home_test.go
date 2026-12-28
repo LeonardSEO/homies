@@ -1,10 +1,12 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,6 +70,41 @@ func TestInstallBothWays(t *testing.T) {
 	}
 }
 
+// The real profile has links and folders a made-up one lacks, such as "Application Data" on Windows.
+func TestRealProfile(t *testing.T) {
+	if os.Getenv("CI") == "" {
+		t.Skip("only on a throwaway machine")
+	}
+	real, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOMIES_ROOT", t.TempDir())
+	home := build(t, real, &Container{})
+	entries, err := os.ReadDir(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies, _ := filepath.Glob(filepath.Join(gitDir(home), "*"))
+	for _, f := range copies {
+		_, left, _ := strings.Cut(read(t, f), "# Left out: ")
+		t.Logf("git config copied, left out: %q", left)
+	}
+	private := []string{"Library", "AppData", "AppData/Roaming", "AppData/Local", "snap", ".config", ".ssh"}
+	for _, e := range entries {
+		t.Log(e.Name())
+		got, err := os.Stat(filepath.Join(home, e.Name()))
+		if err != nil {
+			continue
+		}
+		for _, p := range private {
+			if want, err := os.Stat(join(real, p)); err == nil && os.SameFile(got, want) {
+				t.Errorf("%s leads to the real %s", e.Name(), p)
+			}
+		}
+	}
+}
+
 // Files where tools are known to keep logins. None may be reachable from a container.
 var loginFiles = []string{
 	".ssh/id_ed25519", ".aws/credentials", ".config/gh/hosts.yml", ".config/gcloud/credentials.db", ".docker/config.json",
@@ -87,6 +124,10 @@ func TestLoginsStayOut(t *testing.T) {
 	}
 	for _, p := range installPaths(runtime.GOOS) {
 		mkdir(t, join(real, p))
+	}
+	if runtime.GOOS == "linux" {
+		loginFiles = append(loginFiles, "snap/gh/current/.config/gh/hosts.yml")
+		write(t, join(real, "snap/gh/current/.config/gh/hosts.yml"), "secret")
 	}
 	home := build(t, real, &Container{})
 	for _, f := range loginFiles {
@@ -142,6 +183,73 @@ func TestGitConfigIncludes(t *testing.T) {
 	}
 	if read(t, join(real, ".gitconfig")) != original {
 		t.Fatal("the real .gitconfig changed")
+	}
+}
+
+func TestGitConfigFiltered(t *testing.T) {
+	real := sandbox(t)
+	slash := filepath.ToSlash(real)
+	write(t, join(real, ".gitconfig"), `# leak0
+[user]
+	name = Main
+	signingkey = `+slash+`/.ssh/leak1
+[url "https://leak2@github.com/"]
+	insteadOf = https://github.com/
+[url "ssh://git@github.com/"]
+	insteadOf = gh:
+[http "https://x.test"]
+	extraHeader = "Authorization: leak3"
+[credential]
+	helper = store --file `+slash+`/.leak4
+	helper = cache
+	helper = "!f() { echo password=leak5; }; f"
+[github]
+	token = leak6
+[sendemail]
+	smtpPass = leak7
+[core]
+	excludesFile = `+slash+`/.ignore
+[alias]
+	say = "!echo \"a\\\\b\" ; true"
+	flag
+[include]
+	path = .gitconfig.local
+[includeIf "gitdir:~/Work/"]
+	path = ~/.config/git/work
+`)
+	write(t, join(real, ".gitconfig.local"), "[gitlab]\n\ttoken = leak8\n[init]\n\tdefaultBranch = trunk\n")
+	write(t, join(real, ".config/git/work"), "[user]\n\tname = Work\n[http]\n\textraheader = leak9\n")
+	mkdir(t, join(real, "Work/repo"))
+	c := &Container{}
+	home := build(t, real, c)
+	env, _ := ContainerEnv(os.Environ(), real, "a", c)
+	mustRun(t, env, "git", "init", "-q", join(real, "Work/repo"))
+	mainEnv := append(slices.Clone(env), "HOME="+real, "USERPROFILE="+real)
+	for key, want := range map[string]string{
+		"user.name": "Main", "init.defaultBranch": "trunk", "url.ssh://git@github.com/.insteadOf": "gh:",
+		"credential.helper": "cache", "core.excludesFile": slash + "/.ignore",
+		"alias.say": mustRun(t, mainEnv, "git", "config", "--file", join(real, ".gitconfig"), "alias.say"),
+	} {
+		if got := mustRun(t, env, "git", "config", "--global", "--includes", "--get-all", key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	if got := mustRun(t, env, "git", "-C", join(real, "Work/repo"), "config", "user.name"); got != "Work" {
+		t.Errorf("name in Work = %q", got)
+	}
+	filepath.WalkDir(home, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() && strings.Contains(read(t, p), "leak") {
+			t.Errorf("login in %s:\n%s", p, read(t, p))
+		}
+		return nil
+	})
+	if exists(join(home, ".gitconfig.local")) {
+		t.Error(".gitconfig.local is linked")
+	}
+	write(t, join(real, ".gitconfig"), "[user]\n\tname = Changed\n")
+	build(t, real, c)
+	if got := mustRun(t, env, "git", "config", "--global", "--includes", "user.name"); got != "Changed" {
+		t.Errorf("change in the main terminal did not arrive: %q", got)
 	}
 }
 

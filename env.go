@@ -13,6 +13,7 @@ var (
 	homiesBin, _ = os.Executable()
 
 	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
+	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|^GIT_CONFIG_(COUNT|PARAMETERS|KEY_|VALUE_)`)
 	loginInURL  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
 	foldCase    = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
 )
@@ -38,7 +39,7 @@ func samePath(a, b string) bool {
 }
 
 func hasSecretName(name string) bool {
-	return name == "SSH_AUTH_SOCK" || slices.ContainsFunc(secretNames, func(s string) bool { return strings.Contains(name, s) })
+	return secretParts.MatchString(name) || slices.ContainsFunc(secretNames, func(s string) bool { return strings.Contains(name, s) })
 }
 
 // ContainerEnv turns base into the environment of a container. It returns the names it left out.

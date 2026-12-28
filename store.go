@@ -81,19 +81,23 @@ func (s *Store) Save() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(Root(), 0o700); err != nil {
+	return replaceFile(configPath(), string(b)+"\n")
+}
+
+func replaceFile(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(Root(), "config-*")
+	f, err := os.CreateTemp(filepath.Dir(path), "new-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, err = f.Write(append(b, '\n'))
+	_, err = f.WriteString(content)
 	if err := errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), configPath())
+	return os.Rename(f.Name(), path)
 }
 
 // Match finds the container for dir. The deepest bound folder wins.

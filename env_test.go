@@ -45,13 +45,14 @@ func TestEnvDrops(t *testing.T) {
 	real := sandbox(t)
 	sep := string(os.PathListSeparator)
 	in := map[string]string{
-		"GH_TOKEN": "x", "NPM_TOKEN": "x", "AWS_SECRET_ACCESS_KEY": "x", "OPENAI_API_KEY": "x", "PGPASSWORD": "x", "SSH_AUTH_SOCK": "/tmp/s",
+		"GH_TOKEN": "x", "NPM_TOKEN": "x", "AWS_SECRET_ACCESS_KEY": "x", "OPENAI_API_KEY": "x", "PGPASSWORD": "x", "SUPABASE_SERVICE_ROLE_KEY": "x", "GITHUB_PAT": "x", "OPENAI_KEY": "x", "REDIS_AUTH": "x", "DB_PASS": "x",
+		"GIT_CONFIG_VALUE_0": "x", "GIT_CONFIG_COUNT": "1", "SSH_AUTH_SOCK": "/tmp/s",
 		"DATABASE_URL": "postgres://u:pw@db.test/x", "KUBECONFIG": join(real, ".kube/config"), "XDG_CONFIG_HOME": join(real, ".config"),
 		"CODEX_HOME": join(real, ".codex"),
 	}
 	keep := map[string]string{
 		"JAVA_HOME": "/opt/java", "NVM_DIR": join(real, ".nvm"), "VIRTUAL_ENV": join(real, "Developer/p/.venv"), "LANG": "nl_NL.UTF-8",
-		"HTTPS_PROXY": "http://u:pw@proxy.test", "HOMEPAGE": "https://x.test", "MY_TOKEN": "wanted",
+		"HTTPS_PROXY": "http://u:pw@proxy.test", "HOMEPAGE": "https://x.test", "KEYTIMEOUT": "1", "SSH_ASKPASS": "/usr/bin/ask", "COMPAT": "1", "MY_TOKEN": "wanted",
 	}
 	env := []string{"PATH=" + join(real, ".foo/bin") + sep + "/usr/bin", "MIXED=" + join(real, ".secret") + sep + "/opt/ok"}
 	for _, m := range []map[string]string{in, keep} {

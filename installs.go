@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -33,9 +34,9 @@ func installPaths(goos string) []string {
 	return append(slices.Clone(commonInstalls), osInstalls[goos]...)
 }
 
-// systemFolders are visible by name but hold application data, including logins.
+// systemFolder reports folders that are visible by name but hold application data, including logins.
 func systemFolder(name string) bool {
-	return strings.EqualFold(name, "Library") || strings.EqualFold(name, "AppData")
+	return strings.EqualFold(name, "Library") || strings.EqualFold(name, "AppData") || (runtime.GOOS == "linux" && name == "snap")
 }
 
 // isShared reports whether a path relative to the real home is also visible in the container.

@@ -30,6 +30,12 @@ func BuildHome(realHome, home string, c *Container) error {
 			return err
 		}
 	}
+	seen := map[string]bool{}
+	for _, rel := range []string{".config/git/config", ".gitconfig"} {
+		if err := copyGitConfig(realHome, home, filepath.Join(realHome, filepath.FromSlash(rel)), c, seen); err != nil {
+			return err
+		}
+	}
 	files := generatedFiles(realHome, home)
 	for _, rel := range c.Shared {
 		if err := share(realHome, home, rel, files, true); err != nil {
@@ -41,7 +47,7 @@ func BuildHome(realHome, home string, c *Container) error {
 		return err
 	}
 	optional := append(visible, installPaths(runtime.GOOS)...)
-	for _, pattern := range []string{".gitignore*", ".gitattributes*", ".gitconfig?*", ".gitmessage*"} {
+	for _, pattern := range []string{".gitignore*", ".gitattributes*", ".gitmessage*"} {
 		found, _ := filepath.Glob(filepath.Join(realHome, pattern))
 		for _, f := range found {
 			optional = append(optional, filepath.Base(f))
@@ -231,10 +237,10 @@ func writeNew(path, content string) error {
 // generatedFiles returns the container's own versions of files that must read, but never change, the real ones.
 func generatedFiles(realHome, home string) map[string]string {
 	gitPath := func(rel string) string {
-		return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(realHome, filepath.FromSlash(rel)))
+		return gitQuote(gitCopy(home, filepath.Join(realHome, filepath.FromSlash(rel))))
 	}
 	files := map[string]string{
-		".gitconfig": fmt.Sprintf("# Created by homies. Reads your own settings; changes stay in this container.\n[include]\n\tpath = \"%s\"\n\tpath = \"%s\"\n",
+		".gitconfig": fmt.Sprintf("# Created by homies. Reads your own settings; changes stay in this container.\n[include]\n\tpath = %s\n\tpath = %s\n",
 			gitPath(".config/git/config"), gitPath(".gitconfig")),
 	}
 	if npmrc := safeNpmrc(realHome); npmrc != "" {
