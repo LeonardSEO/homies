@@ -17,11 +17,11 @@ setup)
   HOME=$BOX to security default-keychain -d user -s "$K"
   echo "add-generic-password -U -s homies-spike-password -a homies -w $PW" | HOME=$REAL to security -i
   HOME=$BOX to "$BOX/kc" set fake-secret
-  sysctl -n kern.boottime > "$BOX/boot"
+  sysctl -n kern.bootsessionuuid > "$BOX/boot"
   if diff "$BOX/before" <(snap); then echo "PASS real keychain settings unchanged"; else echo "FAIL real keychain settings changed"; fi
   ;;
 check)
-  echo "restarted since setup: $([ "$(sysctl -n kern.boottime)" = "$(cat "$BOX/boot")" ] && echo no || echo yes)"
+  echo "restarted since setup: $([ "$(sysctl -n kern.bootsessionuuid)" = "$(cat "$BOX/boot")" ] && echo no || echo yes)"
   echo "last wake: $(pmset -g log 2>/dev/null | grep -E ' Wake  ' | tail -1 | cut -c1-25)"
   echo "before unlock: $(HOME=$BOX to "$BOX/kc" status "$K") read=$(HOME=$BOX to "$BOX/kc" get)"
   PW=$(HOME=$REAL to security find-generic-password -s homies-spike-password -a homies -w)
