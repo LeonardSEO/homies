@@ -27,6 +27,7 @@ const usage = `homies: Firefox containers, but for your terminal.
   homies ls                          list containers
   homies bind <name> [folder]        open this container in a folder
   homies unbind [folder]             remove that link
+  homies hook <zsh|bash|fish>        switch by folder, put this in .zshenv: eval "$(/full/path/to/homies hook zsh)"
   homies share <name> <path>         share an extra path from your home folder
   homies rm <name>                   delete a container and its logins
 `
@@ -59,6 +60,16 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		if err == nil {
 			fmt.Fprint(out, script)
 		}
+		return err
+	}
+	if cmd == "hook" && len(args) == 1 {
+		script, err := HookScript(args[0])
+		fmt.Fprint(out, script)
+		return err
+	}
+	if cmd == "hook-env" && len(args) == 1 {
+		script, err := HookEnv(args[0], os.Environ())
+		fmt.Fprint(out, script)
 		return err
 	}
 	if cmd == "ssh-tool" && len(args) >= 1 && sshTool(args[0]) != "" {
