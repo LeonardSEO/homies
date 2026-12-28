@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -24,7 +25,7 @@ func quoteFish(s string) string {
 
 // shellFiles returns startup files that run the user's own files with the real home,
 // so paths and plugins resolve, and then put the container environment back.
-func shellFiles(realHome, home string) map[string]string {
+func shellFiles(realHome, home, color string) map[string]string {
 	real := func(rel string) string { return quoteSh(filepath.Join(realHome, rel)) }
 	const reapply = `_homies_env="$("${HOMIES_BIN:-homies}" reapply sh)"`
 	// The second call must find nothing left to do: a read-only variable, for example, cannot be put back.
@@ -79,7 +80,58 @@ printf '%s\n' $homies_env | source
 functions -e _homies_unfinished
 set -e _homies_stub
 `
+	for name, code := range promptMarks(filepath.Base(filepath.Dir(home)), color) {
+		files[name] += code
+	}
 	return files
+}
+
+// promptMarks shows the container in front of every prompt, with the same mark as the directory hook.
+// It is added again each time, because themes rebuild the prompt.
+func promptMarks(name, color string) map[string]string {
+	fill := func(code string) string {
+		return strings.NewReplacer("@NAME@", name, "@COLOR@", strconv.Itoa(colorCodes[color])).Replace(code)
+	}
+	bash := fill(`if [[ $- == *i* ]]; then
+_homies_tag='\[\e[38;5;@COLOR@m\][@NAME@]\[\e[0m\] '
+_homies_show() { [[ "${HOMIES_CONTAINER-}" != @NAME@ ]] || PS1="$_homies_tag${PS1#"$_homies_tag"}"; }
+if [[ "${PROMPT_COMMAND[*]-}" != *_homies_show* ]]; then
+  # The test is for a child shell that inherits an exported PROMPT_COMMAND.
+  _homies_cmd='! declare -F _homies_show >/dev/null || _homies_show'
+  if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+    PROMPT_COMMAND+=("$_homies_cmd")
+  else
+    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}$_homies_cmd"
+  fi
+  unset _homies_cmd
+fi
+fi
+`)
+	return map[string]string{
+		".bashrc":       bash,
+		".bash_profile": bash,
+		".zshrc": fill(`_homies_tag='%F{@COLOR@}[@NAME@]%f '
+_homies_show() { [[ "$HOMIES_CONTAINER" != @NAME@ ]] || PS1="$_homies_tag${PS1#"$_homies_tag"}" }
+typeset -ga precmd_functions
+precmd_functions=(${precmd_functions:#_homies_show} _homies_show)
+`),
+		".config/fish/config.fish": fill(`if status is-interactive; and not functions -q _homies_own_prompt
+    functions -q fish_prompt; or function fish_prompt
+        echo '> '
+    end
+    functions -c fish_prompt _homies_own_prompt
+    function _homies_exit
+        return $argv[1]
+    end
+    function fish_prompt
+        set -l _homies_s $status
+        test "$HOMIES_CONTAINER" != @NAME@; or printf '\e[38;5;%sm[%s]\e[0m ' @COLOR@ @NAME@
+        _homies_exit $_homies_s
+        _homies_own_prompt
+    end
+end
+`),
+	}
 }
 
 var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)

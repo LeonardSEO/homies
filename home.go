@@ -45,7 +45,7 @@ func BuildHome(realHome, home string, c *Container) error {
 		}
 	}
 	if runtime.GOOS != "windows" {
-		for name, content := range shellFiles(realHome, home) {
+		for name, content := range shellFiles(realHome, home, c.Color) {
 			if err := replaceIfChanged(shellCode(home, name), content); err != nil {
 				return err
 			}
@@ -286,7 +286,7 @@ func generatedFiles(realHome, home string) map[string]string {
 		files[".npmrc"] = npmrc
 	}
 	if runtime.GOOS != "windows" {
-		for name := range shellFiles(realHome, home) {
+		for name := range shellFiles(realHome, home, "") {
 			load, quote := ". ", quoteSh
 			if filepath.Ext(name) == ".fish" {
 				load, quote = "source ", quoteFish

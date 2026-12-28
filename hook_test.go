@@ -146,7 +146,20 @@ func (h *hooked) hasNot(out string, bad ...string) {
 	}
 }
 
-const mark = "\x1b[38;5;%dm[%s]"
+// A shell opened with "homies enter" stays in its container, so its prompt must say which one that is.
+func TestEnterPrompt(t *testing.T) {
+	hookShells(t, func(t *testing.T, h *hooked) {
+		out := h.interactive(h.out, "env SHELL='"+h.path+"' '"+homiesBin+"' enter a", "cd '"+h.b+"'", "echo IN''SIDE", "exit", "echo OUT''SIDE")
+		_, in, _ := strings.Cut(out, "You are now in a.")
+		in, after, _ := strings.Cut(in, "INSIDE")
+		if n := strings.Count(in, "[a]"); n < 2 {
+			t.Errorf("%d marked prompts", n)
+		}
+		_, after, _ = strings.Cut(after, "OUTSIDE")
+		h.hasNot(in, "[a] \x1b[38;5;4m[a]", "[b]")
+		h.hasNot(after, "[a]")
+	})
+}
 
 func TestHookEnter(t *testing.T) {
 	hookShells(t, func(t *testing.T, h *hooked) {
