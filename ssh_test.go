@@ -82,6 +82,21 @@ func TestSSHWithoutHomies(t *testing.T) {
 	}
 }
 
+// With a changed HOMIES_ROOT, the wrapper must not find itself again and again.
+func TestSSHOtherRoot(t *testing.T) {
+	if _, err := exec.LookPath("ssh"); err != nil {
+		t.Skip("no ssh")
+	}
+	containers(t, "a")
+	mustRun(t, os.Environ(), homiesBin, "run", "a", "ssh", "-V") // creates the wrapper
+	t.Setenv("PATH", binDir(HomeDir("a"))+string(os.PathListSeparator)+os.Getenv("PATH"))
+	wrapper := filepath.Dir(binDir(HomeDir("a")))
+	t.Setenv("HOMIES_ROOT", t.TempDir())
+	if path, err := realTool("ssh", HomeDir("a")); err != nil || strings.HasPrefix(path, wrapper) {
+		t.Errorf("found %s %v", path, err)
+	}
+}
+
 func TestSSHKey(t *testing.T) {
 	containers(t, "a", "b")
 	key := mustRun(t, os.Environ(), homiesBin, "ssh-key", "a")

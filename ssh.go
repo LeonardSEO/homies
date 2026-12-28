@@ -148,7 +148,10 @@ func runSSHTool(tool string, args []string) error {
 func realTool(tool, home string) (string, error) {
 	old := os.Getenv("PATH")
 	defer os.Setenv("PATH", old)
-	dirs := slices.DeleteFunc(filepath.SplitList(old), func(d string) bool { _, ours := under(Root(), d); return ours || samePath(d, binDir(home)) })
+	dirs := slices.DeleteFunc(filepath.SplitList(old), func(d string) bool {
+		_, ours := under(Root(), d)
+		return ours || samePath(d, binDir(home)) || strings.HasSuffix(filepath.Clean(d), binDir("")) // also when HOMIES_ROOT changed
+	})
 	os.Setenv("PATH", strings.Join(dirs, string(os.PathListSeparator)))
 	return exec.LookPath(tool)
 }
