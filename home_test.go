@@ -188,6 +188,15 @@ func TestGitConfigIncludes(t *testing.T) {
 	}
 }
 
+// A worktree whose repository moved away must not stop homies.
+func TestGitConfigInBrokenRepo(t *testing.T) {
+	real := sandbox(t)
+	write(t, join(real, ".gitconfig"), "[user]\n\tname = Main\n")
+	write(t, join(real, "broken/.git"), "gitdir: /nonexistent\n")
+	t.Chdir(join(real, "broken"))
+	build(t, real, &Container{})
+}
+
 func TestGitConfigFiltered(t *testing.T) {
 	real := sandbox(t)
 	slash := filepath.ToSlash(real)

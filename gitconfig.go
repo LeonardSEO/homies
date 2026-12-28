@@ -67,7 +67,9 @@ func copyGitConfig(realHome, home, src string, c *Container, seen map[string]boo
 	if err != nil {
 		return nil // without git nobody reads the copy
 	}
-	list, err := exec.Command(git, "config", "--file", src, "--no-includes", "--null", "--list").Output()
+	cmd := exec.Command(git, "config", "--file", src, "--no-includes", "--null", "--list")
+	cmd.Env = append(os.Environ(), "GIT_DIR="+os.DevNull) // or git stops in a folder with a broken repository
+	list, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("git cannot read %s: %w", src, err)
 	}
