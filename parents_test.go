@@ -26,3 +26,22 @@ func TestParentLogins(t *testing.T) {
 		t.Errorf("outside the home: %v", got)
 	}
 }
+
+// The same tools stop at any folder between the project and the home.
+func TestParentLoginsBetween(t *testing.T) {
+	real := sandbox(t)
+	mkdir(t, join(real, "work/client/app/src"))
+	write(t, join(real, "work/.npmrc"), "//registry.npmjs.org/:_authToken=x\n")
+	write(t, join(real, "work/client/.npmrc"), "//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n")
+	write(t, join(real, "work/.sentryclirc"), "[auth]\ntoken=x\n")
+	write(t, join(real, "work/client/app/.git/config"), "[remote \"origin\"]\n\turl = https://me:x@git.test/app\n")
+	write(t, join(real, "other/.npmrc"), "//registry.npmjs.org/:_authToken=x\n")
+	write(t, join(HomeDir("a"), ".npmrc"), "//registry.npmjs.org/:_authToken=own\n")
+	if got := parentLogins(real, HomeDir("a")); got != nil {
+		t.Errorf("the container's own login reported: %v", got)
+	}
+	want := []string{"~/work/client/app/.git/config", "~/work/.npmrc", "~/work/.sentryclirc"}
+	if got := parentLogins(real, join(real, "work/client/app/src")); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
