@@ -195,8 +195,21 @@ func onlyOurs(home, path string, generated map[string]string) bool {
 }
 
 // RemoveHome deletes a folder. It removes links themselves and never what they point to.
+// os.Root refuses to follow a link that another process puts there at the same moment.
 func RemoveHome(path string) error {
-	info, err := os.Lstat(path)
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return removeIn(root, filepath.Base(path))
+}
+
+func removeIn(root *os.Root, path string) error {
+	info, err := root.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -205,25 +218,29 @@ func RemoveHome(path string) error {
 	}
 	if isLink(info) || !info.IsDir() {
 		if runtime.GOOS == "windows" && info.Mode().IsRegular() && info.Mode().Perm()&0o200 == 0 {
-			os.Chmod(path, 0o600)
+			root.Chmod(path, 0o600)
 		}
-		return os.Remove(path)
+		return root.Remove(path)
 	}
 	if info.Mode().Perm()&0o700 != 0o700 {
-		if err := os.Chmod(path, 0o700); err != nil {
+		if err := root.Chmod(path, 0o700); err != nil {
 			return err
 		}
 	}
-	entries, err := os.ReadDir(path)
+	dir, err := root.Open(path)
 	if err != nil {
 		return err
 	}
+	entries, err := dir.ReadDir(-1)
+	if err := errors.Join(err, dir.Close()); err != nil {
+		return err
+	}
 	for _, e := range entries {
-		if err := RemoveHome(filepath.Join(path, e.Name())); err != nil {
+		if err := removeIn(root, filepath.Join(path, e.Name())); err != nil {
 			return err
 		}
 	}
-	return os.Remove(path)
+	return root.Remove(path)
 }
 
 func writeNew(path, content string) error {

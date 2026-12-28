@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -362,5 +364,28 @@ func TestRemoveHomeKeepsShared(t *testing.T) {
 	}
 	if exists(home) || !exists(join(real, "Developer/p/f")) || !exists(join(real, ".cargo/bin/x")) {
 		t.Fatal("removed too little or too much")
+	}
+}
+
+// Another process can put a link in place of a folder while that folder is being removed.
+func TestRemoveHomeRace(t *testing.T) {
+	real := sandbox(t)
+	work, box := join(real, "work"), join(real, "box")
+	for i := range 500 {
+		write(t, join(work, fmt.Sprint(i)), "x")
+		write(t, join(box, fmt.Sprintf("work/%d", i)), "x")
+	}
+	done := make(chan error)
+	go func() {
+		for exists(join(box, "work/0")) {
+		}
+		done <- errors.Join(os.Rename(join(box, "work"), join(box, "moved")), makeLink(work, join(box, "work")))
+	}()
+	RemoveHome(box)
+	if err := <-done; err != nil {
+		t.Skip("not fast enough: ", err)
+	}
+	if left, _ := os.ReadDir(work); len(left) != 500 {
+		t.Fatalf("%d files in the real home were deleted", 500-len(left))
 	}
 }
