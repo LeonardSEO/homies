@@ -18,11 +18,38 @@ cd ~/work/acme
 In that folder and below it, your shell uses the logins of `acme` and the prompt starts with `[acme]`. When you go to a folder outside it, such as `~/personal`, you get your own logins back.
 
 - **`cd` and `cd ~` stay in the container.** There, `~` is the container's own home folder. Hidden folders such as `~/.config` are part of it. Go to a normal folder, such as `~/personal`, to leave.
-- **A shell opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder that is linked to another one, and its prompt has no mark. `echo $HOMIES_CONTAINER` shows where you are.
+- **A shell opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder that is linked to another one. Its prompt keeps showing the name.
 - **Programs stay where they started.** An editor or tmux that you open inside a container keeps its logins when you change folder in another shell.
 - **If homies cannot open a container**, for example because its settings are damaged, the prompt shows `[homies error]` and your main logins are out of reach in that shell.
 - `homies unbind ~/work/acme` removes the link.
 - If you uninstall homies, remove the line as well.
+
+## Let a variable through
+
+homies drops variables that look like secrets, because they often belong to your main account. If a container needs one, add its name to `keep` in `~/.homies/config.json`:
+
+```json
+{
+  "containers": {
+    "acme": {
+      "color": "blue",
+      "keep": ["ANTHROPIC_API_KEY"]
+    }
+  }
+}
+```
+
+Leave the other lines of the container as they are. To give a container a value of its own, add an `export` line to the startup file in its home folder instead, for example `~/.homies/acme/home/.zshrc`. That works in shells opened with `homies enter`, not after switching by directory.
+
+## Where everything is
+
+| Path | What it holds |
+|---|---|
+| `~/.homies/config.json` | the containers, their colors and linked folders |
+| `~/.homies/<name>/home` | the home folder of a container, with links to your shared folders |
+| `~/.homies/<name>/home/.homies` | files that homies makes again at every start. Changes there are lost |
+
+homies stops with exit code 78 when it refuses to start something. Any other code comes from the command itself.
 
 ## Open login pages in the matching Firefox container
 

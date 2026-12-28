@@ -4,9 +4,9 @@
 
 Most command line tools remember one login at a time. homies gives each client a container with its own logins. The tools and projects you already have come along.
 
-<img src="docs/demo.png" width="100%" alt="Three terminals run the same gh command. The normal terminal prints you, the one for acme prints you-at-acme, the one for globex prints you-at-globex.">
+<img src="docs/demo/accounts.png" width="100%" alt="Three terminals run the same gh command. The normal terminal prints you, the one for acme prints you-at-acme, the one for globex prints you-at-globex.">
 
-<sub>homies in these images is real. `gh` is a fake script and the accounts are made up. The background colors come from tmux. See [docs/demo.sh](docs/demo.sh).</sub>
+<sub>homies in these images is real. `gh` is a fake script and the accounts are made up. The background colors come from tmux. See [record.sh](docs/demo/record.sh).</sub>
 
 > [!NOTE]
 > **Early beta for macOS and Linux.** Real tools were tested with made-up accounts. Not confirmed yet: a complete login through the browser, and logins on macOS after sleep or a restart. On Windows homies does not start commands yet.
@@ -41,7 +41,7 @@ Check the account name in the browser before you approve. Type `exit` to leave. 
 
 You can also let a folder open its container:
 
-![Going into work/acme switches gh to you-at-acme. Going into work/globex switches it to you-at-globex. Outside both folders it is you again.](docs/demo.gif)
+![Going into work/acme switches gh to you-at-acme. Going into work/globex switches it to you-at-globex. Outside both folders it is you again.](docs/demo/switch.gif)
 
 ```sh
 homies bind acme ~/work/acme
@@ -58,7 +58,7 @@ This needs one line in the startup file of your shell. Use the full path that `c
 Then open a new terminal. The prompt now starts with `[acme]` in that folder. Two things to know:
 
 - **A plain `cd` or `cd ~` does not leave the container**, because `~` is the container's own home folder there.
-- **A shell that you opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder of another client, and its prompt has no mark. `echo $HOMIES_CONTAINER` shows where you are.
+- **A shell that you opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder of another client. Its prompt keeps showing `[acme]`.
 
 [More about switching](docs/usage.md#switch-by-directory), also for scripts and coding agents.
 
@@ -92,7 +92,7 @@ Everything you start in the container gets the same treatment, including scripts
 | installed tools, packages and language versions | SSH keys. Your SSH agent is not used |
 | your shell and git settings | other hidden files and folders, and most of `~/Library` on macOS, unless you share them |
 
-homies leaves the logins it recognizes out of your settings, and drops variables that look like secrets, such as `GH_TOKEN`. There is a little extra code for git and npm settings, and for programs that ignore `HOME`, such as SSH and Java.
+homies leaves the logins it recognizes out of your settings, and drops variables that look like secrets, such as `GH_TOKEN`. You can [let one through](docs/usage.md#let-a-variable-through). There is a little extra code for git and npm settings, and for programs that ignore `HOME`, such as SSH and Java. [docs/platforms.md](docs/platforms.md) has the details for each system.
 
 ## What was tested
 

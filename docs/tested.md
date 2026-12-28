@@ -8,12 +8,12 @@ Tested on 2026-12-28 on macOS 27.3 with fake logins in a fake main terminal. Eve
 | supabase | 3.8.0 | keychain | logged out |
 | vercel | 48.10.4 | file | logged out |
 | wrangler | 4.45.3 | file | logged out |
-| npm | 10.9.9 | `~/.npmrc` | logged out, except when `~` itself is a Node project (see `spike.md`) |
+| npm | 10.9.9 | `~/.npmrc` | logged out, except when `~` itself is a Node project (see [platforms.md](platforms.md#programs-that-ignore-the-home-folder)) |
 | git-credential-osxkeychain | macOS 27.3 | keychain | a login saved in one container is absent in another |
 
 ## Main terminal and two containers at once
 
-Tested on 2026-12-28 on macOS 27.3 with `HOMIES_REHEARSAL=1 go test -run TestRehearsal .`. The main terminal, A and B each had their own fake login in the real CLIs, and a local server answered with the name of the account that asked. The internet was blocked.
+Tested on 2026-12-28 on macOS 27.3 with `HOMIES_REHEARSAL=1 go test -run TestRehearsal ./...`. The main terminal, A and B each had their own fake login in the real CLIs, and a local server answered with the name of the account that asked. The internet was blocked.
 
 | Tool | Version | How it logged in | What was checked |
 |---|---|---|---|
@@ -32,9 +32,9 @@ Tested on 2026-12-28 on macOS 27.3 with `HOMIES_REHEARSAL=1 go test -run TestReh
 - No token was found in a file of another container, the main home or a shared folder.
 - After `homies rm` of A, B and the main terminal were still logged in and the shared project was intact.
 
-Not tested: aws, yarn, pnpm, docker, a complete login in the browser, and real accounts (see `trial.md`).
+Not tested: aws, yarn, pnpm, docker, a complete login in the browser, and real accounts.
 
-Linux: the test suite passes in Debian trixie (ARM) with gnome-keyring, see `test/Dockerfile`. The tools above were not tried there.
+Linux: the test suite passes in Debian trixie (ARM) with gnome-keyring, see `test/Dockerfile`. The tools above were not tried there. Installing the release build, updating from an older one and removing it were checked with a stand-in tool on bare Debian trixie (ARM) and Alpine (ARM and x86-64), without a keyring.
 
 Windows: `run` and `enter` refuse to start, because the separate logon session is not built yet.
 

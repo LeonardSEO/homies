@@ -7,4 +7,4 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
 USER tester
 ENV CI=1 GOTOOLCHAIN=local
 WORKDIR /src
-CMD ["sh", "-c", "go vet . && go test -v ."]
+CMD ["sh", "-c", "go vet ./... && go test -v ./..."]
