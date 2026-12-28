@@ -53,7 +53,7 @@ homies cannot stop these. Each was reproduced on macOS unless noted.
 - **`env -i`, a removed `HOME` and `/usr/bin/ssh` by its full path** lead back to the main home.
 - **tmux and other servers that are already running** keep the environment they were started with (not tested).
 - **Apple preferences** (`defaults`) belong to the user, not to `HOME`.
-- **The System keychain** can be read from every container. It normally holds Wi-Fi and VPN items, not CLI logins.
+- **Item names in the System keychain** are visible in every container. It normally holds Wi-Fi and VPN items, not CLI logins.
 - **Shell history** is shared when the main `.zshrc` sets `HISTFILE` itself.
 - **Browsers downloaded by Playwright** are not shared, because its MCP server keeps a browser profile in the same folder.
 - A home folder whose path contains a double quote does not work: shells stop with an error.
