@@ -295,6 +295,32 @@ func TestShellFilesReapply(t *testing.T) {
 	}
 }
 
+// Whatever stops a startup file halfway, the shell that follows must be the container's or not start.
+func TestShellFilesInterrupted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unix shells")
+	}
+	real := containers(t, "a")
+	for what, rc := range map[string]string{
+		"interrupt": "kill -INT $$; sleep 1", "fatal error": ": ${NOT_SET?stop}", "return": "return 1", "read-only token": "readonly GH_TOKEN", "read-only home": "readonly HOME",
+	} {
+		for _, f := range []string{".zshenv", ".zshrc", ".bashrc"} {
+			write(t, join(real, f), "export GH_TOKEN=leak\n"+rc+"\n")
+		}
+		write(t, join(real, ".config/fish/config.fish"), "set -gx GH_TOKEN leak\n"+map[string]string{"interrupt": "kill -INT $fish_pid; sleep 1", "return": "return 1"}[what]+"\n")
+		for _, sh := range []string{"zsh", "bash", "fish"} {
+			if _, err := exec.LookPath(sh); err != nil {
+				t.Logf("%s not installed", sh)
+				continue
+			}
+			out, err := run(t, os.Environ(), "echo \"@$HOME|$GH_TOKEN@\"\n", homiesBin, "run", "a", sh, "-i")
+			if !strings.Contains(out, "@"+HomeDir("a")+"|@") && exitOf(err) != exitRefused {
+				t.Errorf("%s, %s: %v\n%s", sh, what, err, out)
+			}
+		}
+	}
+}
+
 func TestShareRejectsEscape(t *testing.T) {
 	real := sandbox(t)
 	for _, bad := range []string{"../x", real, "/etc", "", ".", "Library", "Library/Keychains", ".homies"} {
