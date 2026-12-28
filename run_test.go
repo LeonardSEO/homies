@@ -59,7 +59,7 @@ func TestRunGrandchild(t *testing.T) {
 	containers(t, "a")
 	argv := []string{"sh", "-c", `sh -c 'sh -c "echo \$HOME"'`}
 	if runtime.GOOS == "windows" {
-		argv = []string{"cmd", "/d", "/c", "cmd /d /c cmd /d /c echo %USERPROFILE%"}
+		argv = []string{"cmd", "/d", "/c", "cmd", "/d", "/c", "cmd", "/d", "/c", "echo", "%USERPROFILE%"}
 	}
 	if got := mustRun(t, os.Environ(), homiesBin, append([]string{"run", "a"}, argv...)...); got != HomeDir("a") {
 		t.Fatalf("home = %q", got)

@@ -34,11 +34,17 @@ func TestSSHIsolated(t *testing.T) {
 		}
 	}
 	write(t, join(HomeDir("a"), ".ssh/config"), "Host work\n\tUser client\n")
-	if out := mustRun(t, env, homiesBin, "run", "a", "ssh", "-G", "work"); !strings.Contains(out, "user client") {
-		t.Error("the container's own ssh config is ignored")
+	sshs := []string{"ssh"}
+	if native := join(os.Getenv("SYSTEMROOT"), "System32/OpenSSH/ssh.exe"); runtime.GOOS == "windows" && exists(native) {
+		sshs = append(sshs, native) // Windows has two kinds of ssh, and each reads paths its own way
+	}
+	for _, ssh := range sshs {
+		if out := mustRun(t, env, homiesBin, "run", "a", ssh, "-F", sshConfig(HomeDir("a")), "-G", "work"); !strings.Contains(out, "user client") {
+			t.Errorf("%s ignores the container's own ssh config", ssh)
+		}
 	}
 	for _, tool := range []string{"scp", "sftp"} {
-		if out, _ := run(t, env, "", homiesBin, "run", "a", tool, "-v", "-o", "BatchMode=yes", "-P", "1", "127.0.0.1:x", "."); !strings.Contains(filepath.ToSlash(out), ".homies/ssh_config") {
+		if out, _ := run(t, env, "", homiesBin, "run", "a", tool, "-v", "-o", "BatchMode=yes", "-P", "1", "127.0.0.1:x", "."); !strings.Contains(strings.ReplaceAll(filepath.ToSlash(out), "//", "/"), ".homies/ssh_config") {
 			t.Errorf("%s does not use the container config: %s", tool, out)
 		}
 	}

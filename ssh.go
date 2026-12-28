@@ -23,6 +23,12 @@ func sshKey(home string) string { return filepath.Join(home, ".ssh", "id_ed25519
 // SetupSSH gives a container its own SSH settings, keys and known hosts, without an agent.
 func SetupSSH(home string) error {
 	quote := func(p string) string { return `"` + filepath.ToSlash(p) + `"` }
+	own := filepath.Join(home, ".ssh", "config")
+	include := quote(own)
+	if drive := filepath.VolumeName(own); len(drive) == 2 {
+		// The ssh of Git for Windows only knows /c/Users as a full path. Each ssh skips the form it cannot find.
+		include += "\nInclude " + quote("/"+strings.ToLower(drive[:1])+own[2:])
+	}
 	config := fmt.Sprintf(`# Created by homies. Put your own settings in .ssh/config of this container.
 Include %s
 Host *
@@ -30,13 +36,13 @@ Host *
 	IdentitiesOnly yes
 	IdentityAgent none
 	UserKnownHostsFile %s
-`, quote(filepath.Join(home, ".ssh", "config")), quote(sshKey(home)), quote(filepath.Join(home, ".ssh", "known_hosts")))
+`, include, quote(sshKey(home)), quote(filepath.Join(home, ".ssh", "known_hosts")))
 	if err := replaceIfChanged(sshConfig(home), config); err != nil {
 		return err
 	}
-	if own := filepath.Join(".ssh", "config"); !behindLink(home, own) {
+	if !behindLink(home, filepath.Join(".ssh", "config")) {
 		note := "# SSH settings of this container. Write full paths: ssh reads ~ as your main home folder.\n"
-		if err := writeNew(filepath.Join(home, own), note); err != nil {
+		if err := writeNew(own, note); err != nil {
 			return err
 		}
 	}
