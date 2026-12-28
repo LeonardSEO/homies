@@ -12,10 +12,11 @@ import (
 )
 
 type Container struct {
-	Color  string   `json:"color"`
-	Dirs   []string `json:"dirs,omitempty"`   // folders that open this container
-	Shared []string `json:"shared,omitempty"` // extra paths, relative to the real home
-	Keep   []string `json:"keep,omitempty"`   // variables that may pass into the container
+	Color   string   `json:"color"`
+	Dirs    []string `json:"dirs,omitempty"`    // folders that open this container
+	Shared  []string `json:"shared,omitempty"`  // extra paths, relative to the real home
+	Keep    []string `json:"keep,omitempty"`    // variables that may pass into the container
+	Browser string   `json:"browser,omitempty"` // "firefox", or empty for the default browser
 }
 
 type Store struct {

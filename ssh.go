@@ -47,19 +47,19 @@ Host *
 		}
 	}
 	for _, tool := range sshTools {
-		if err := installWrapper(filepath.Join(binDir(home), tool)); err != nil {
+		if err := installWrapper(filepath.Join(binDir(home), tool), "ssh-tool "+tool); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// installWrapper makes dst start homies as the given tool.
-func installWrapper(dst string) error {
+// installWrapper makes dst start homies with the given subcommand. On Windows homies looks at its own name instead.
+func installWrapper(dst, subcommand string) error {
 	tmp := fmt.Sprintf("%s.%d", dst, os.Getpid())
 	if runtime.GOOS != "windows" {
 		// Not a link: a shell skips a broken link and would find the ssh of the main terminal.
-		script := "#!/bin/sh\nexec " + quoteSh(homiesBin) + " ssh-tool " + filepath.Base(dst) + " \"$@\"\n"
+		script := "#!/bin/sh\nexec " + quoteSh(homiesBin) + " " + subcommand + " \"$@\"\n"
 		if have, err := os.ReadFile(dst); err == nil && string(have) == script {
 			return nil
 		}

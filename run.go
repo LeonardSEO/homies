@@ -38,6 +38,9 @@ func prepare(name string) ([]string, error) {
 	if err := SetupSSH(home); err != nil {
 		return nil, err
 	}
+	if err := SetupBrowser(home, c); err != nil {
+		return nil, err
+	}
 	if err := openVault(name, home); err != nil {
 		return nil, err
 	}
