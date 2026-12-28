@@ -42,6 +42,8 @@ func TestEnvDrops(t *testing.T) {
 		// An editor's askpass hands git the login of the editor.
 		"GIT_ASKPASS": "/opt/editor/askpass.sh", "PIP_INDEX_URL": "https://token@pypi.test/simple", "UV_INDEX": "https://token:@pypi.test/simple",
 		"MYSQL_PWD": "x", "KEY_PASSPHRASE": "x", "SESSION_JWT": "x",
+		// These move settings to a shared folder, where every container finds the same logins.
+		"GIT_CONFIG_GLOBAL": join(real, "dotfiles/gitconfig"), "XDG_DATA_HOME": join(real, "dotfiles/data"), "XDG_STATE_HOME": "/elsewhere/state",
 	}
 	keep := map[string]string{
 		"JAVA_HOME": "/opt/java", "NVM_DIR": join(real, ".nvm"), "VIRTUAL_ENV": join(real, "Developer/p/.venv"), "LANG": "nl_NL.UTF-8",

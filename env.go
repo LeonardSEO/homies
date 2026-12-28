@@ -14,7 +14,8 @@ var (
 	homiesBin, _ = os.Executable()
 
 	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "JWT", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
-	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|_PWD$|^(GIT_)?ASKPASS$|^GIT_CONFIG_(COUNT|PARAMETERS|KEY_|VALUE_)`)
+	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|_PWD$|^(GIT_)?ASKPASS$|^GIT_CONFIG_(GLOBAL|SYSTEM|COUNT|PARAMETERS|KEY_|VALUE_)`)
+	xdgHome     = regexp.MustCompile(`^XDG_(CONFIG|DATA|STATE|CACHE)_HOME$`)
 	loginInURL  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
 	javaHome    = regexp.MustCompile(`\s*"-Duser\.home=[^"]*"`) // as written by homies
 	foldCase    = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
@@ -123,6 +124,10 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 			dropped = append(dropped, k)
 			continue
 		case hasSecretName(strings.ToUpper(k)) || ((loginInURL.MatchString(v) || urlUser.MatchString(v)) && !strings.HasSuffix(strings.ToUpper(k), "_PROXY")):
+			dropped = append(dropped, k)
+			continue
+		}
+		if _, own := under(home, v); xdgHome.MatchString(k) && !own { // every container would find the same logins there
 			dropped = append(dropped, k)
 			continue
 		}
