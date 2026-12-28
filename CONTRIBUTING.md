@@ -31,7 +31,7 @@ If you cannot run Windows, at least check that it compiles: `GOOS=windows go vet
 
 ## Rules
 
-- **No code per CLI.** homies must work with tools it has never heard of. The only exceptions are system tools that ignore `HOME`, such as SSH.
+- **No code per CLI.** homies must work with tools it has never heard of. The exceptions that exist are programs that ignore `HOME`, such as SSH and Java, and reading git and npm settings without their logins. Please do not add a new one without discussing it first.
 - **Tests never touch the real keychain, and never change the real home folder.** Start every test with `sandbox()` from `main_test.go`. It creates a temporary home folder with its own keychain. Use only made-up logins.
 - **When unsure, stop.** If something cannot be separated, homies exits with code 78. It never falls back to the main logins.
 - Start a bug fix with a test that fails without it.

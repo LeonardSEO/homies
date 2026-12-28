@@ -79,7 +79,7 @@ This is off by default.
 
 ## Works with CLIs we've never heard of
 
-homies has no list of supported tools and no code for any of them. It changes two things that tools already rely on:
+homies does not need to know a tool to keep its logins apart. It changes two things that tools already rely on:
 
 1. **Its own `HOME`.** Most tools keep their settings and logins in files under your home folder. A container has a different home folder, so a tool finds nothing there and asks you to log in.
 2. **Its own secret store.** Other tools use the macOS keychain or the Linux keyring. Each container has a separate one.
@@ -88,7 +88,7 @@ Every process started in the container gets the same treatment, including script
 
 Your work is still there. The normal, visible folders in your home folder are linked into the container, and so are the places where packages and language versions are installed. Your shell and git settings are loaded without the logins homies recognizes in them. Variables that look like secrets, such as `GH_TOKEN`, are left out. Other hidden files and folders, and most of `~/Library` on macOS, stay out unless you share them.
 
-SSH ignores `HOME`, so homies handles it separately: `ssh`, `scp`, `sftp` and git over SSH use the container's own key and not your SSH agent.
+homies does have a little extra code for git and npm, to bring your settings along without the logins, and for programs that ignore `HOME`, such as SSH and Java. For SSH this means: `ssh`, `scp`, `sftp` and git over SSH use the container's own key and not your SSH agent.
 
 ## What is separated
 
