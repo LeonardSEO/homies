@@ -84,6 +84,13 @@ func (s *Store) Save() error {
 	return replaceFile(configPath(), string(b)+"\n")
 }
 
+func replaceIfChanged(path, content string) error {
+	if have, err := os.ReadFile(path); err == nil && string(have) == content {
+		return nil
+	}
+	return replaceFile(path, content)
+}
+
 func replaceFile(path, content string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err

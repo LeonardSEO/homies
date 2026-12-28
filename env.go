@@ -47,6 +47,12 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 	home, bin, sep := HomeDir(name), binDir(HomeDir(name)), string(os.PathListSeparator)
 	set := [][2]string{
 		{"HOME", home}, {"HOMIES_CONTAINER", name}, {"HOMIES_REAL_HOME", realHome}, {"HOMIES_ROOT", Root()}, {"HOMIES_BIN", homiesBin},
+		// Wins over core.sshCommand, which may name a key of the main terminal.
+		{"GIT_SSH_COMMAND", "ssh -F " + quoteSh(filepath.ToSlash(sshConfig(home)))},
+	}
+	if runtime.GOOS == "linux" {
+		// The user's own bus leads to the keyring of the main terminal. Nothing listens here yet, so tools use files.
+		set = append(set, [2]string{"DBUS_SESSION_BUS_ADDRESS", "unix:path=" + filepath.Join(home, ".homies", "bus")})
 	}
 	if runtime.GOOS == "windows" {
 		local := filepath.Join(home, "AppData", "Local")
@@ -90,6 +96,9 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 			continue
 		case k == "" || upper == "PWD" || upper == "OLDPWD" || slices.Contains(c.Keep, k):
 			env = append(env, kv)
+			continue
+		case upper == "ZDOTDIR" || upper == "BASH_ENV": // would load the real startup files without restoring the container
+			dropped = append(dropped, k)
 			continue
 		case hasSecretName(strings.ToUpper(k)) || (loginInURL.MatchString(v) && !strings.HasSuffix(strings.ToUpper(k), "_PROXY")):
 			dropped = append(dropped, k)

@@ -32,7 +32,7 @@ Date: 2026-12-28. All secrets were fake, except the short-lived GitHub Actions t
 
 | Program | Effect | Fix, tested unless noted |
 |---|---|---|
-| OpenSSH | uses the real keys and agent | `ssh -F`, `IdentityAgent none` (configuration checked on macOS, no connection made) |
+| OpenSSH | uses the real keys and agent | `ssh -F`, `IdentityAgent none`. `ssh-keygen` without `-f` would write to the real home, so homies refuses it |
 | JVM | `user.home` stays real | `JAVA_TOOL_OPTIONS=-Duser.home=...` (Windows). Prints a line on stderr |
 | .NET on Windows | asks Windows for the profile folder | no general fix |
 | Git Credential Manager on Windows | its DPAPI store leaked between containers | `GCM_CREDENTIAL_STORE=dpapi` and `GCM_DPAPI_STORE_PATH` inside the container |

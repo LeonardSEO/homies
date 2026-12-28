@@ -119,8 +119,5 @@ func copyGitConfig(realHome, home, src string, c *Container, seen map[string]boo
 		slices.Sort(left)
 		fmt.Fprintf(&out, "# Left out: %s\n", strings.Join(slices.Compact(left), ", "))
 	}
-	if have, err := os.ReadFile(dst); err == nil && string(have) == out.String() {
-		return nil
-	}
-	return replaceFile(dst, out.String())
+	return replaceIfChanged(dst, out.String())
 }

@@ -20,6 +20,9 @@ const exitRefused = 78
 const usage = `homies: Firefox containers, but for your terminal.
 
   homies new <name> [--color blue]   create a container
+  homies enter <name>                open a shell in a container
+  homies run <name> -- <command>     run one command in a container
+  homies ssh-key <name>              show the container's SSH key, create it if needed
   homies ls                          list containers
   homies bind <name> [folder]        open this container in a folder
   homies unbind [folder]             remove that link
@@ -28,7 +31,17 @@ const usage = `homies: Firefox containers, but for your terminal.
 `
 
 func main() {
-	if err := command(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+	var err error
+	if tool := sshTool(os.Args[0]); tool != "" {
+		err = runSSHTool(tool, os.Args[1:])
+	} else {
+		err = command(os.Args[1:], os.Stdin, os.Stdout)
+	}
+	var code exitCode
+	if errors.As(err, &code) {
+		os.Exit(int(code))
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "homies:", err)
 		os.Exit(exitRefused)
 	}
@@ -47,11 +60,33 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		}
 		return err
 	}
+	if cmd == "enter" && len(args) == 1 {
+		return Enter(args[0])
+	}
+	if cmd == "run" && len(args) >= 2 {
+		name, argv := args[0], args[1:]
+		if argv[0] == "--" {
+			argv = argv[1:]
+		}
+		if len(argv) == 0 {
+			return errors.New("no command given, see: homies help")
+		}
+		return Run(name, argv)
+	}
 	s, err := Load()
 	if err != nil {
 		return err
 	}
 	switch {
+	case cmd == "ssh-key" && len(args) == 1:
+		if _, err := find(s, args[0]); err != nil {
+			return err
+		}
+		key, err := SSHKey(args[0])
+		if err == nil {
+			fmt.Fprint(out, key)
+		}
+		return err
 	case cmd == "new" && len(args) >= 1:
 		return newContainer(s, args[0], args[1:], out)
 	case cmd == "ls" && len(args) == 0:
