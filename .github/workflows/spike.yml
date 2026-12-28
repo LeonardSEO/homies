@@ -7,25 +7,41 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-14]
+        os: [macos-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - run: sw_vers -productVersion && spike/macos/run.sh
-  windows-credentials:
+  windows-session:
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
-      - run: go run ./spike/windows
-  windows-files:
+      - shell: pwsh
+        run: |
+          mkdir C:\Users\Public\spike | Out-Null
+          go build -o C:\Users\Public\spike\spike.exe ./spike/windows
+          cd C:\Users\Public\spike
+          '=== admin'; .\spike.exe check C:\Users\Public\spike\admin.dpapi
+          '=== standard user'
+          $pw = 'Hx9!' + [guid]::NewGuid().ToString('N').Substring(0,16)
+          net user homiestest $pw /add | Out-Null
+          icacls C:\Users\Public\spike /grant 'homiestest:(OI)(CI)M' | Out-Null
+          .\spike.exe asuser homiestest $pw C:\Users\Public\spike\user.txt
+          Get-Content C:\Users\Public\spike\user.txt
+  windows-clis:
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: npm i -g wrangler vercel supabase --no-audit --no-fund
-      - run: ./spike/windows/files.ps1
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: npm i -g supabase --no-audit --no-fund
+      - run: go build -o spike.exe ./spike/windows
+      - run: ./spike/windows/clis.ps1 "$PWD\spike.exe"
         shell: pwsh
+        env:
+          SPIKE_TOKEN: ${{ github.token }}

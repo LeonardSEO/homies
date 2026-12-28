@@ -80,6 +80,9 @@ func spawn(user string, args ...string) (uint32, error) {
 
 func main() {
 	if len(os.Args) > 1 {
+		if session(os.Args[1:]) {
+			return
+		}
 		switch os.Args[1] {
 		case "set":
 			p := uint32(2)
