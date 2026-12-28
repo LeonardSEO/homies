@@ -39,10 +39,13 @@ func TestEnvDrops(t *testing.T) {
 		"GIT_CONFIG_VALUE_0": "x", "GIT_CONFIG_COUNT": "1", "SSH_AUTH_SOCK": "/tmp/s",
 		"DATABASE_URL": "postgres://u:pw@db.test/x", "KUBECONFIG": join(real, ".kube/config"), "XDG_CONFIG_HOME": join(real, ".config"),
 		"CODEX_HOME": join(real, ".codex"),
+		// An editor's askpass hands git the login of the editor.
+		"GIT_ASKPASS": "/opt/editor/askpass.sh", "PIP_INDEX_URL": "https://token@pypi.test/simple", "UV_INDEX": "https://token:@pypi.test/simple",
+		"MYSQL_PWD": "x", "KEY_PASSPHRASE": "x", "SESSION_JWT": "x",
 	}
 	keep := map[string]string{
 		"JAVA_HOME": "/opt/java", "NVM_DIR": join(real, ".nvm"), "VIRTUAL_ENV": join(real, "Developer/p/.venv"), "LANG": "nl_NL.UTF-8",
-		"HTTPS_PROXY": "http://u:pw@proxy.test", "HOMEPAGE": "https://x.test", "KEYTIMEOUT": "1", "SSH_ASKPASS": "/usr/bin/ask", "COMPAT": "1", "MY_TOKEN": "wanted",
+		"HTTPS_PROXY": "http://u:pw@proxy.test", "HOMEPAGE": "https://x.test", "KEYTIMEOUT": "1", "SSH_ASKPASS": "/usr/bin/ask", "COMPAT": "1", "XDG_CACHE_HOME": join(HomeDir("a"), "cache"), "HTTP_PROXY": "http://me@proxy.test", "MY_TOKEN": "wanted",
 	}
 	env := []string{"PATH=" + join(real, ".foo/bin") + sep + "/usr/bin", "MIXED=" + join(real, ".secret") + sep + "/opt/ok"}
 	for _, m := range []map[string]string{in, keep} {

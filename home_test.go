@@ -220,6 +220,7 @@ func TestGitConfigFiltered(t *testing.T) {
 	smtpPass = leak7
 [core]
 	excludesFile = `+slash+`/.ignore
+	askPass = /opt/leak10
 [alias]
 	say = "!echo \"a\\\\b\" ; true"
 	flag

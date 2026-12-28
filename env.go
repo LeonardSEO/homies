@@ -13,8 +13,8 @@ import (
 var (
 	homiesBin, _ = os.Executable()
 
-	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
-	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|^GIT_CONFIG_(COUNT|PARAMETERS|KEY_|VALUE_)`)
+	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "JWT", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
+	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|_PWD$|^(GIT_)?ASKPASS$|^GIT_CONFIG_(COUNT|PARAMETERS|KEY_|VALUE_)`)
 	loginInURL  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
 	javaHome    = regexp.MustCompile(`\s*"-Duser\.home=[^"]*"`) // as written by homies
 	foldCase    = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
@@ -122,7 +122,7 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		case upper == "ZDOTDIR" || upper == "BASH_ENV" || upper == "GNOME_KEYRING_CONTROL": // would load the real startup files without restoring the container
 			dropped = append(dropped, k)
 			continue
-		case hasSecretName(strings.ToUpper(k)) || (loginInURL.MatchString(v) && !strings.HasSuffix(strings.ToUpper(k), "_PROXY")):
+		case hasSecretName(strings.ToUpper(k)) || ((loginInURL.MatchString(v) || urlUser.MatchString(v)) && !strings.HasSuffix(strings.ToUpper(k), "_PROXY")):
 			dropped = append(dropped, k)
 			continue
 		}
