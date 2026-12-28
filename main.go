@@ -104,6 +104,18 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		}
 		return Run(name, argv)
 	}
+	if cmd == "rm" && len(args) == 1 { // ask first: the lock below would block every other terminal
+		if err := confirmRemove(args[0], in, out); err != nil {
+			return err
+		}
+	}
+	if slices.Contains([]string{"new", "bind", "unbind", "share", "browser", "rm"}, cmd) {
+		unlock, err := lockStore()
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
 	s, err := Load()
 	if err != nil {
 		return err
@@ -140,9 +152,9 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		}
 		return StopVault(HomeDir(args[0]))
 	case cmd == "rm" && len(args) == 1:
-		return remove(s, args[0], in, out)
+		return remove(s, args[0], out)
 	}
-	return fmt.Errorf("unknown command or arguments, see: homies help")
+	return errors.New("unknown command or arguments, see: homies help")
 }
 
 func find(s *Store, name string) (*Container, error) {
@@ -265,7 +277,11 @@ func shareMore(s *Store, name, path string, out io.Writer) error {
 	return nil
 }
 
-func remove(s *Store, name string, in io.Reader, out io.Writer) error {
+func confirmRemove(name string, in io.Reader, out io.Writer) error {
+	s, err := Load()
+	if err != nil {
+		return err
+	}
 	if _, err := find(s, name); err != nil {
 		return err
 	}
@@ -275,7 +291,14 @@ func remove(s *Store, name string, in io.Reader, out io.Writer) error {
 	fmt.Fprintf(out, "This deletes every login in %s. Shared folders stay. Type the name to confirm: ", name)
 	answer, _ := bufio.NewReader(in).ReadString('\n')
 	if strings.TrimSpace(answer) != name {
-		return fmt.Errorf("nothing deleted")
+		return errors.New("nothing deleted")
+	}
+	return nil
+}
+
+func remove(s *Store, name string, out io.Writer) error {
+	if _, err := find(s, name); err != nil {
+		return err
 	}
 	if err := DeleteVault(HomeDir(name)); err != nil {
 		return err

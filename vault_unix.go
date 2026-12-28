@@ -15,9 +15,9 @@ import (
 // Nothing that opens a vault may hang forever, but the user may have to answer a system window first.
 const vaultTimeout = time.Minute
 
-// lockVault makes other homies processes wait until the returned function runs or this process ends.
-func lockVault(home string) (unlock func(), err error) {
-	f, err := os.OpenFile(filepath.Join(filepath.Dir(home), "vault.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+// lockFile makes other homies processes wait until the returned function runs or this process ends.
+func lockFile(path string) (unlock func(), err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}

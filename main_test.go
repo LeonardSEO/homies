@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -146,6 +148,23 @@ func TestCommands(t *testing.T) {
 	}
 	if exists(HomeDir("client-a")) || !exists(filepath.Join(work, "keep.txt")) || !exists(filepath.Join(real, ".sometool", "data")) {
 		t.Fatal("rm removed too little or too much")
+	}
+}
+
+// Two terminals can change the settings at the same moment.
+func TestParallelChanges(t *testing.T) {
+	sandbox(t)
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			if out, err := run(t, os.Environ(), "", homiesBin, "new", fmt.Sprintf("c%d", i)); err != nil {
+				t.Errorf("new: %v %s", err, out)
+			}
+		})
+	}
+	wg.Wait()
+	if s, err := Load(); err != nil || len(s.Containers) != 8 {
+		t.Fatalf("%d of 8 containers left, %v", len(s.Containers), err)
 	}
 }
 

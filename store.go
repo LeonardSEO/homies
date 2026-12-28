@@ -75,8 +75,20 @@ func Load() (*Store, error) {
 	return s, nil
 }
 
+// lockVault is for one container.
+func lockVault(home string) (unlock func(), err error) {
+	return lockFile(filepath.Join(filepath.Dir(home), "vault.lock"))
+}
+
+// lockStore must be held from Load to Save, or a second terminal can undo the change.
+func lockStore() (unlock func(), err error) {
+	if err := os.MkdirAll(Root(), 0o700); err != nil {
+		return nil, err
+	}
+	return lockFile(filepath.Join(Root(), "config.lock"))
+}
+
 // Save replaces the file in one step, so a crash never leaves half a config.
-// shortcut: two homies commands that save at the same moment can lose one change, add a lock if that shows up.
 func (s *Store) Save() error {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {

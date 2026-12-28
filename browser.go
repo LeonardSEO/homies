@@ -83,7 +83,7 @@ func runOpenTool(args []string) error {
 	home := HomeDir(name)
 	if len(args) == 1 && webLink.MatchString(args[0]) {
 		if err := openFirefox(BrowserURL(name, args[0]), realHome, home); err != nil {
-			return fmt.Errorf("Firefox did not open (%w). Open this link yourself, in the Firefox container %s:\n%s", err, name, args[0])
+			return fmt.Errorf("cannot open Firefox (%w). Open this link yourself, in the Firefox container %s:\n%s", err, name, args[0])
 		}
 		return nil
 	}

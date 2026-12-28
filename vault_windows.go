@@ -3,14 +3,13 @@ package main
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"syscall"
 	"time"
 )
 
-// lockVault makes other homies processes wait until the returned function runs or this process ends.
-func lockVault(home string) (unlock func(), err error) {
-	path, err := syscall.UTF16PtrFromString(filepath.Join(filepath.Dir(home), "vault.lock"))
+// lockFile makes other homies processes wait until the returned function runs or this process ends.
+func lockFile(name string) (unlock func(), err error) {
+	path, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
 		return nil, err
 	}
