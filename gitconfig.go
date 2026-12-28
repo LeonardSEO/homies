@@ -41,12 +41,7 @@ func hasGitLogin(key, value, realHome string, c *Container) bool {
 	if slices.Contains(gitPathKeys, key) {
 		return false
 	}
-	for _, word := range strings.FieldsFunc(value, func(r rune) bool { return strings.ContainsRune(" \t\n\"'=;", r) }) {
-		if rel, ok := under(filepath.ToSlash(realHome), filepath.ToSlash(word)); ok && rel != "." && !isShared(rel, runtime.GOOS, c) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(homePaths(realHome, value), func(rel string) bool { return rel != "." && !isShared(rel, runtime.GOOS, c) })
 }
 
 // copyGitConfig writes a copy of src without logins, and of every file it includes.

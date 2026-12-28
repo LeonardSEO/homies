@@ -72,3 +72,36 @@ func TestEnvDrops(t *testing.T) {
 		t.Errorf("PATH = %q, want %q", path, want)
 	}
 }
+
+// Values can point into the main home without being a plain path.
+func TestEnvHomeInsideValue(t *testing.T) {
+	real := sandbox(t)
+	home, slash := HomeDir("a"), filepath.ToSlash(real)
+	drop := map[string]string{
+		"DOCKER_HOST": "unix://" + slash + "/.tool/docker.sock", "KRB5CCNAME": "FILE:" + slash + "/.krb5cc",
+		"GRADLE_OPTS": "-Xmx1g -Dgradle.user.home=" + slash + "/.gradle", "MAVEN_ARGS": "-s '" + slash + "/.m2/settings.xml'",
+		"CURL_HOME": real, "TOOL_HOME": real + "/", "AROUND": join(real, "Developer") + "/../.aws",
+		"OTHER": "--home=" + filepath.ToSlash(HomeDir("b")),
+	}
+	keep := map[string]string{
+		"PLAIN": "unix:///var/run/docker.sock", "SIBLING": real + "2/.aws", "OPTS": "--dir=" + slash + "/Developer --x=" + slash + "/.nvm",
+		"OWN": "--home=" + home, "LATER": "~/.aws/config",
+	}
+	var env []string
+	for _, m := range []map[string]string{drop, keep} {
+		for k, v := range m {
+			env = append(env, k+"="+v)
+		}
+	}
+	out, dropped := ContainerEnv(env, real, "a", &Container{})
+	for k := range drop {
+		if v, ok := lookupEnv(out, k); ok || !slices.Contains(dropped, k) {
+			t.Errorf("%s survived: %s", k, v)
+		}
+	}
+	for k, v := range keep {
+		if got, _ := lookupEnv(out, k); got != v {
+			t.Errorf("%s = %q, want %q", k, got, v)
+		}
+	}
+}

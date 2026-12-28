@@ -91,20 +91,6 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 			// Git Credential Manager asks Windows for the profile and ignores USERPROFILE.
 			[2]string{"GCM_CREDENTIAL_STORE", "dpapi"}, [2]string{"GCM_DPAPI_STORE_PATH", filepath.Join(home, ".gcm", "dpapi_store")})
 	}
-	// private reports whether p belongs to the main terminal or to another container.
-	private := func(p string) bool {
-		if !filepath.IsAbs(p) {
-			return false
-		}
-		if _, ok := under(home, p); ok {
-			return false
-		}
-		if _, ok := under(Root(), p); ok {
-			return true
-		}
-		rel, ok := under(realHome, p)
-		return ok && rel != "." && !isShared(rel, runtime.GOOS, c)
-	}
 	java, _ := lookupEnv(base, "JAVA_TOOL_OPTIONS")
 	set = append(set, [2]string{"JAVA_TOOL_OPTIONS", strings.TrimSpace(javaHome.ReplaceAllString(java, "") + ` "-Duser.home=` + home + `"`)})
 	oldRuntime, _ := lookupEnv(base, "XDG_RUNTIME_DIR")
@@ -140,9 +126,12 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 			dropped = append(dropped, k)
 			continue
 		}
-		parts := filepath.SplitList(v)
-		if left := slices.DeleteFunc(slices.Clone(parts), private); len(left) != len(parts) {
-			if len(left) == 0 {
+		private := func(p string) bool { return leadsToMain(p, realHome, home, c) }
+		if private(v) {
+			parts := filepath.SplitList(v)
+			isList := !slices.ContainsFunc(parts, func(p string) bool { return p != "" && !filepath.IsAbs(p) })
+			left := slices.DeleteFunc(parts, private)
+			if !isList || len(left) == 0 {
 				dropped = append(dropped, k)
 				continue
 			}
