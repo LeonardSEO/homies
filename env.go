@@ -79,6 +79,9 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		// Wins over core.sshCommand, which may name a key of the main terminal.
 		{"GIT_SSH_COMMAND", "ssh -F " + quoteSh(filepath.ToSlash(sshConfig(home)))},
 	}
+	if runtime.GOOS == "darwin" {
+		set = append(set, [2]string{"CFFIXED_USER_HOME", home}) // Apple's libraries ignore HOME
+	}
 	if runtime.GOOS == "linux" {
 		// The user's own bus and runtime folder lead to the keyring and Podman logins of the main terminal.
 		set = append(set, [2]string{"DBUS_SESSION_BUS_ADDRESS", busAddress(home)}, [2]string{"XDG_RUNTIME_DIR", runtimeDir(home)})

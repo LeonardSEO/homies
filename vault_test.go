@@ -201,6 +201,24 @@ func TestJavaHome(t *testing.T) {
 	}
 }
 
+// Programs written with Apple's own libraries ask the system for the home folder and ignore HOME.
+func TestAppleHome(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS only")
+	}
+	containers(t, "a")
+	const js = `ObjC.import("Foundation"); $.NSHomeDirectory().js + "|" + $.NSSearchPathForDirectoriesInDomains($.NSApplicationSupportDirectory, 1, true).js[0].js`
+	got := mustRun(t, os.Environ(), homiesBin, "run", "a", "osascript", "-l", "JavaScript", "-e", js)
+	home, support, _ := strings.Cut(got[strings.LastIndex(got, "\n")+1:], "|")
+	for _, dir := range []string{home, filepath.Dir(filepath.Dir(support))} {
+		if info, err := os.Stat(dir); err != nil {
+			t.Error(err)
+		} else if want, err := os.Stat(HomeDir("a")); err != nil || !os.SameFile(info, want) {
+			t.Errorf("home = %s", dir)
+		}
+	}
+}
+
 func TestRuntimeDir(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux only")
