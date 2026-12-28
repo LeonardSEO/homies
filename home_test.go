@@ -176,6 +176,31 @@ func TestNpmrcFiltered(t *testing.T) {
 	}
 }
 
+// npm also reads a settings file next to the packages it installed for everyone.
+func TestNpmGlobalSettings(t *testing.T) {
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Skip("no npm")
+	}
+	real := sandbox(t)
+	prefix := join(real, ".nvm/versions/node/v1")
+	write(t, join(prefix, "etc/npmrc"), "init-author-name=main\n")
+	base := []string{"PATH=" + os.Getenv("PATH"), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT"), "npm_config_prefix=" + prefix}
+	get := func(env []string) string { return mustRun(t, env, npm, "config", "get", "init-author-name") }
+	if got := get(append(base, "HOME="+real, "USERPROFILE="+real)); got != "main" {
+		t.Fatalf("npm does not read the file: %q", got)
+	}
+	home := build(t, real, &Container{})
+	env, _ := ContainerEnv(base, real, "a", &Container{})
+	if got := get(env); got == "main" {
+		t.Error("the container reads the global settings of the main terminal")
+	}
+	write(t, join(home, ".npmrc"), "init-author-name=client\n")
+	if got := get(env); got != "client" {
+		t.Errorf("own settings: %q", got)
+	}
+}
+
 func TestGitConfigIncludes(t *testing.T) {
 	real := sandbox(t)
 	original := "[user]\n\tname = Main\n[core]\n\texcludesfile = ~/.gitignore_global\n"

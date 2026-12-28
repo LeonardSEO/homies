@@ -78,6 +78,8 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		{"HOME", home}, {"HOMIES_CONTAINER", name}, {"HOMIES_REAL_HOME", realHome}, {"HOMIES_ROOT", Root()}, {"HOMIES_BIN", homiesBin},
 		// Wins over core.sshCommand, which may name a key of the main terminal.
 		{"GIT_SSH_COMMAND", "ssh -F " + quoteSh(filepath.ToSlash(sshConfig(home)))},
+		// npm keeps its global settings, which can hold a token, inside the shared installs.
+		{"npm_config_globalconfig", filepath.Join(home, ".homies", "npmrc")},
 	}
 	if runtime.GOOS == "darwin" {
 		set = append(set, [2]string{"CFFIXED_USER_HOME", home}) // Apple's libraries ignore HOME
