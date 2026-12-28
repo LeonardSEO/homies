@@ -45,3 +45,13 @@ jobs:
         shell: pwsh
         env:
           SPIKE_TOKEN: ${{ github.token }}
+  windows-gcm:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go build -o spike.exe ./spike/windows
+      - run: ./spike/windows/gcm.ps1 "$PWD\spike.exe"
+        shell: pwsh
