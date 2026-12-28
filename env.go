@@ -109,7 +109,7 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 			upper = strings.ToUpper(k)
 		}
 		switch {
-		case slices.ContainsFunc(set, func(s [2]string) bool { return s[0] == upper }):
+		case slices.ContainsFunc(set, func(s [2]string) bool { return strings.EqualFold(s[0], k) }):
 			continue
 		case upper == "WAYLAND_DISPLAY" && runtime.GOOS == "linux" && !filepath.IsAbs(v):
 			env = append(env, k+"="+filepath.Join(oldRuntime, v)) // it is relative to XDG_RUNTIME_DIR, which changes

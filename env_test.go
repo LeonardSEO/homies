@@ -31,6 +31,14 @@ func TestEnvHome(t *testing.T) {
 	}
 }
 
+func TestEnvOverridesAnyCase(t *testing.T) {
+	real := sandbox(t)
+	env, _ := ContainerEnv([]string{"NPM_CONFIG_GLOBALCONFIG=/etc/npmrc"}, real, "a", &Container{})
+	if v, ok := lookupEnv(env, "NPM_CONFIG_GLOBALCONFIG"); ok {
+		t.Errorf("npm may use %s", v)
+	}
+}
+
 func TestEnvDrops(t *testing.T) {
 	real := sandbox(t)
 	sep := string(os.PathListSeparator)
