@@ -10,12 +10,15 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 )
 
 // exitRefused means homies stopped before starting anything.
 const exitRefused = 78
+
+var version string // set by GoReleaser
 
 const usage = `homies: Firefox containers, but for your terminal.
 
@@ -29,6 +32,7 @@ const usage = `homies: Firefox containers, but for your terminal.
   homies unbind [folder]             remove that link
   homies share <name> <path>         share an extra path from your home folder
   homies rm <name>                   delete a container and its logins
+  homies --version                   show the version
 `
 
 func main() {
@@ -51,6 +55,14 @@ func main() {
 func command(args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprint(out, usage)
+		return nil
+	}
+	if args[0] == "--version" && len(args) == 1 {
+		v := version
+		if info, ok := debug.ReadBuildInfo(); ok && v == "" {
+			v = info.Main.Version // go install
+		}
+		fmt.Fprintln(out, "homies", v)
 		return nil
 	}
 	cmd, args := args[0], args[1:]
