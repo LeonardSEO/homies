@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -79,6 +80,29 @@ func TestRunParallel(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// The container has an empty folder, and the main home gets one with the same name later.
+func TestRunParallelShare(t *testing.T) {
+	real := containers(t, "a")
+	for i := range 40 {
+		write(t, join(real, fmt.Sprintf("Later%d/f", i)), "x")
+		mkdir(t, join(HomeDir("a"), fmt.Sprintf("Later%d", i)))
+	}
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			if out, err := run(t, os.Environ(), "", homiesBin, append([]string{"run", "a"}, showHome()...)...); err != nil {
+				t.Errorf("%v %s", err, out)
+			}
+		})
+	}
+	wg.Wait()
+	for i := range 40 {
+		if !exists(join(HomeDir("a"), fmt.Sprintf("Later%d/f", i))) || !exists(join(real, fmt.Sprintf("Later%d/f", i))) {
+			t.Errorf("Later%d is not shared or lost its file", i)
+		}
+	}
 }
 
 func TestRunVaultFailure(t *testing.T) {

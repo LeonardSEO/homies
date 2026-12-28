@@ -21,6 +21,14 @@ func BuildHome(realHome, home string, c *Container) error {
 			return err
 		}
 	}
+	if err := os.MkdirAll(filepath.Dir(home), 0o700); err != nil {
+		return err
+	}
+	unlock, err := lockVault(home) // two starts at once would remove each other's links
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	dirs := []string{home, binDir(home)}
 	if runtime.GOOS == "windows" {
 		dirs = append(dirs, filepath.Join(home, "AppData", "Roaming"), filepath.Join(home, "AppData", "Local", "Temp"))
