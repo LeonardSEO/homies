@@ -17,7 +17,7 @@ import (
 )
 
 // Fake logins. Every token is one repeated character, so any trace of it is easy to find.
-var rehearsal = map[string]string{"main": strings.Repeat("0", 40), "client-a": strings.Repeat("a", 40), "client-b": strings.Repeat("b", 40)}
+var rehearsal = map[string]string{"main-user": strings.Repeat("0", 40), "client-a": strings.Repeat("a", 40), "client-b": strings.Repeat("b", 40)}
 
 // The login and the check of each tool. X is the token, W the account, API the fake service.
 var rehearsalTools = []struct{ tool, login, check, want string }{
@@ -57,12 +57,13 @@ func TestRehearsal(t *testing.T) {
 	defer sock.Close()
 	profile := join(real, "work/supabase.yaml")
 	write(t, profile, fmt.Sprintf("name: fake\napi_url: %[1]s\ndashboard_url: %[1]s\nproject_host: x.test\n", web.URL))
-	tmp := t.TempDir()
+	tmp := join(real, "../tmp")
+	mkdir(t, tmp)
 
 	// in runs a script as one of the three accounts and returns what it printed.
 	in := func(who, script string) (string, error) {
 		argv := []string{"-p", `(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))`}
-		if who != "main" {
+		if who != "main-user" {
 			argv = append(argv, homiesBin, "run", who)
 		}
 		env := []string{"HOME=" + real, "HOMIES_REAL_HOME=" + real, "HOMIES_ROOT=" + Root(), "PATH=" + path, "TMPDIR=" + tmp, "USER=" + os.Getenv("USER"),
@@ -87,8 +88,8 @@ func TestRehearsal(t *testing.T) {
 					if err != nil || !strings.Contains(out, want) {
 						t.Errorf("%s: %s in %s does not show %s: %v\n%s", when, tool.check, who, want, err, out)
 					}
-					for other, token := range rehearsal {
-						if other != who && (strings.Contains(out, token) || strings.Contains(out, "client") && strings.Contains(out, other)) {
+					for other := range rehearsal {
+						if other != who && shows(out, other) {
 							t.Errorf("%s: %s in %s shows %s\n%s", when, tool.check, who, other, out)
 						}
 					}
@@ -107,19 +108,19 @@ func TestRehearsal(t *testing.T) {
 		}
 	}
 
-	login("main")
+	login("main-user")
 	for _, tool := range rehearsalTools {
-		if out, err := in("client-a", tool.check); err == nil && strings.Contains(out, rehearsal["main"]) {
+		if out, _ := in("client-a", tool.check); shows(out, "main-user") {
 			t.Errorf("%s in a new container shows main: %s", tool.check, out)
 		}
 	}
 	login("client-a")
 	login("client-b")
-	check("together", "main", "client-a", "client-b")
+	check("together", "main-user", "client-a", "client-b")
 	env := os.Environ()
 	mustRun(t, env, homiesBin, "stop", "client-a")
 	mustRun(t, env, homiesBin, "stop", "client-b")
-	check("after stop", "main", "client-a", "client-b")
+	check("after stop", "main-user", "client-a", "client-b")
 
 	mustRun(t, env, homiesBin, "stop", "client-a")
 	var wg sync.WaitGroup
@@ -138,7 +139,7 @@ func TestRehearsal(t *testing.T) {
 		if err != nil || !d.Type().IsRegular() {
 			return nil
 		}
-		owner := "main"
+		owner := "main-user"
 		if rel, ok := under(Root(), p); ok {
 			owner, _, _ = strings.Cut(filepath.ToSlash(rel), "/")
 		}
@@ -154,10 +155,14 @@ func TestRehearsal(t *testing.T) {
 	if out, err := run(t, env, "client-a\n", homiesBin, "rm", "client-a"); err != nil {
 		t.Fatalf("rm: %v %s", err, out)
 	}
-	check("after rm", "main", "client-b")
+	check("after rm", "main-user", "client-b")
 	if exists(filepath.Dir(HomeDir("client-a"))) || read(t, join(real, "work/project/file")) != "shared" {
 		t.Error("rm removed too little or too much")
 	}
+}
+
+func shows(out, who string) bool {
+	return strings.Contains(out, rehearsal[who]) || strings.Contains(out, who)
 }
 
 // fakeService answers every request of every CLI with the name of the account that asked.
