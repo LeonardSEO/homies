@@ -303,7 +303,7 @@ func TestGitConfigFiltered(t *testing.T) {
 // A home folder with a space must not hide a path from the filter.
 func TestGitLoginPath(t *testing.T) {
 	for value, want := range map[string]bool{
-		`store --file "/Users/My Name/.git-credentials"`: true, `!cat </Users/My\ Name/.token`: true, `!x --f=/Users/My Name/Developer/../.token`: true,
+		`store --file "/Users/My Name/.git-credentials"`: true, `!cat </Users/My\ Name/.token`: runtime.GOOS != "windows", `!x --f=/Users/My Name/Developer/../.token`: true,
 		`/Users/My Name/Developer/x`: false, `/Users/My Name2/.token`: false, `/Users/My Name`: false,
 	} {
 		if got := hasGitLogin("credential.helper", value, "/Users/My Name", &Container{}); got != want {

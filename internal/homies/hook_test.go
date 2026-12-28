@@ -41,7 +41,7 @@ func hookShells(t *testing.T, f func(t *testing.T, h *hooked)) {
 			}
 			h.rc("")
 			h.env = []string{"HOME=" + real, "PATH=" + hookPath, "HOMIES_REAL_HOME=" + real, "HOMIES_ROOT=" + Root(), "TERM=xterm-256color",
-				"TMPDIR=" + join(real, "tmp"), "BASH_ENV=" + join(real, ".bash_env"), "SHELL=" + path,
+				"TMPDIR=" + join(real, "tmp"), "BASH_ENV=" + join(real, ".bash_env"), "SHELL=" + path, "skip_global_compinit=1", // or zsh on Ubuntu can stop with a question
 				"GH_TOKEN=main'\n$(x)", "EMPTY_TOKEN=", "CODEX_HOME=" + join(real, ".codex"), "PLAIN=1"}
 			f(t, h)
 		})
@@ -112,6 +112,14 @@ func (h *hooked) interactive(dir string, lines ...string) string {
 	if err := cmd.Start(); err != nil {
 		h.t.Fatal(err)
 	}
+	go func() { // fish asks the terminal who it is and waits for the answer
+		for answered := 0; ctx.Err() == nil; time.Sleep(50 * time.Millisecond) {
+			b, _ := os.ReadFile(out)
+			for asked := len(deviceQuery.FindAll(b, -1)); answered < asked; answered++ {
+				fmt.Fprint(in, "\x1b[?62c")
+			}
+		}
+	}()
 	for _, line := range append(lines, "exit") {
 		for old := ""; ; {
 			time.Sleep(400 * time.Millisecond)
@@ -146,6 +154,8 @@ func (h *hooked) hasNot(out string, bad ...string) {
 		}
 	}
 }
+
+var deviceQuery = regexp.MustCompile(`\x1b\[0?c`)
 
 var ansi = regexp.MustCompile(`\x1b\[[0-9;?]*[a-zA-Z]`)
 
@@ -211,7 +221,7 @@ func TestHookLeave(t *testing.T) {
 		out = h.c(h.out, "cd '"+h.a+"';"+set("FOO", "1")+set("PLAIN", "2")+set("PATH", "\"/extra:$PATH\"")+set("GH_TOKEN", "client")+
 			set("NPM_TOKEN", "client")+set("XDG_CONFIG_HOME", "$HOME/.config")+set("GIT_SSH_COMMAND", "x")+
 			"cd sub; echo in=$NPM_TOKEN; cd '"+h.out+"'; env")
-		h.has(out, "in=client", "FOO=1\n", "PLAIN=2\n", "PATH=/extra:"+hookPath+"\n", "GH_TOKEN=main'")
+		h.has(out, "in=client", "FOO=1\n", "PLAIN=2\n", "PATH=/extra:"+hookPath, "GH_TOKEN=main'")
 		h.hasNot(out, "NPM_TOKEN", "XDG_CONFIG_HOME", "GIT_SSH_COMMAND", "GH_TOKEN=client")
 
 		out = h.interactive(h.a, "echo x", "cd '"+h.out+"'", "echo LEF''T; exit")

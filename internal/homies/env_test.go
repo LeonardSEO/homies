@@ -57,7 +57,8 @@ func TestEnvDrops(t *testing.T) {
 		"JAVA_HOME": "/opt/java", "NVM_DIR": join(real, ".nvm"), "VIRTUAL_ENV": join(real, "Developer/p/.venv"), "LANG": "nl_NL.UTF-8",
 		"HTTPS_PROXY": "http://u:pw@proxy.test", "HOMEPAGE": "https://x.test", "KEYTIMEOUT": "1", "SSH_ASKPASS": "/usr/bin/ask", "COMPAT": "1", "XDG_CACHE_HOME": join(HomeDir("a"), "cache"), "HTTP_PROXY": "http://me@proxy.test", "MY_TOKEN": "wanted",
 	}
-	env := []string{"PATH=" + join(real, ".foo/bin") + sep + "/usr/bin", "MIXED=" + join(real, ".secret") + sep + "/opt/ok"}
+	fine := join(filepath.Dir(real), "ok")
+	env := []string{"PATH=" + join(real, ".foo/bin") + sep + "/usr/bin", "MIXED=" + join(real, ".secret") + sep + fine}
 	for _, m := range []map[string]string{in, keep} {
 		for k, v := range m {
 			env = append(env, k+"="+v)
@@ -77,7 +78,7 @@ func TestEnvDrops(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
-	if got, _ := lookupEnv(out, "MIXED"); got != "/opt/ok" {
+	if got, _ := lookupEnv(out, "MIXED"); got != fine {
 		t.Errorf("MIXED = %q", got)
 	}
 	path, _ := lookupEnv(out, "PATH")

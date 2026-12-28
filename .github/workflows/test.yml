@@ -1,7 +1,8 @@
 name: test
-# Runs on a private repo cost money, so there it only starts by hand. "public" starts it when the repo opens up.
+# Runs on a private repo cost money, so there it only starts by hand.
 on:
-  public:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
