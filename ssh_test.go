@@ -108,7 +108,7 @@ func TestSSHServer(t *testing.T) {
 	if os.Getenv("CI") == "" || runtime.GOOS == "windows" || !exists(sshd) {
 		t.Skip("needs a throwaway machine with sshd")
 	}
-	real := containers(t, "a")
+	real := containers(t, "a", "b")
 	dir := t.TempDir()
 	for _, k := range []string{"host", "main"} {
 		mustRun(t, os.Environ(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", filepath.Join(dir, k))
@@ -178,4 +178,13 @@ func TestSSHServer(t *testing.T) {
 	write(t, allowed, mustRun(t, env, homiesBin, "ssh-key", "a")+"\n")
 	mustRun(t, env, homiesBin, inA...)
 	mustRun(t, env, homiesBin, push...)
+	mustRun(t, env, homiesBin, "ssh-key", "b")
+	inB := append([]string{"run", "b"}, inA[2:]...)
+	push[1] = "b"
+	if out, err := run(t, env, "", homiesBin, inB...); err == nil || !strings.Contains(out, "Permission denied") {
+		t.Fatalf("b got in with the key of a: %v %s", err, out)
+	}
+	if out, err := run(t, env, "", homiesBin, push...); err == nil || !strings.Contains(out, "Permission denied") {
+		t.Fatalf("b opened the private repository of a: %v %s", err, out)
+	}
 }
