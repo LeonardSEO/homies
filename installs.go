@@ -39,6 +39,17 @@ func systemFolder(name string) bool {
 	return strings.EqualFold(name, "Library") || strings.EqualFold(name, "AppData") || (runtime.GOOS == "linux" && name == "snap")
 }
 
+// vaultPaths are the places where the system keeps a container's own vault.
+func vaultPaths() []string {
+	switch runtime.GOOS {
+	case "darwin":
+		return []string{"Library/Keychains", "Library/Preferences/com.apple.security.plist"}
+	case "linux":
+		return []string{".local/share/keyrings"}
+	}
+	return nil
+}
+
 // isShared reports whether a path relative to the real home is also visible in the container.
 func isShared(rel, goos string, c *Container) bool {
 	rel = filepath.ToSlash(rel)

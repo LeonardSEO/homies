@@ -5,18 +5,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"testing"
 )
-
-func lookup(env []string, name string) (string, bool) {
-	for _, kv := range env {
-		if k, v, _ := strings.Cut(kv, "="); k == name {
-			return v, true
-		}
-	}
-	return "", false
-}
 
 func TestEnvHome(t *testing.T) {
 	real := sandbox(t)
@@ -29,7 +19,7 @@ func TestEnvHome(t *testing.T) {
 		want["LOCALAPPDATA"] = join(home, "AppData/Local")
 	}
 	for k, v := range want {
-		if got, _ := lookup(env, k); got != v {
+		if got, _ := lookupEnv(env, k); got != v {
 			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
@@ -62,7 +52,7 @@ func TestEnvDrops(t *testing.T) {
 	}
 	out, dropped := ContainerEnv(env, real, "a", &Container{Keep: []string{"MY_TOKEN"}})
 	for k := range in {
-		if v, ok := lookup(out, k); ok {
+		if v, ok := lookupEnv(out, k); ok {
 			t.Errorf("%s survived: %s", k, v)
 		}
 		if !slices.Contains(dropped, k) {
@@ -70,14 +60,14 @@ func TestEnvDrops(t *testing.T) {
 		}
 	}
 	for k, v := range keep {
-		if got, _ := lookup(out, k); got != v {
+		if got, _ := lookupEnv(out, k); got != v {
 			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
-	if got, _ := lookup(out, "MIXED"); got != "/opt/ok" {
+	if got, _ := lookupEnv(out, "MIXED"); got != "/opt/ok" {
 		t.Errorf("MIXED = %q", got)
 	}
-	path, _ := lookup(out, "PATH")
+	path, _ := lookupEnv(out, "PATH")
 	if want := filepath.Join(HomeDir("a"), ".homies", "bin") + sep + join(real, ".foo/bin") + sep + "/usr/bin"; path != want {
 		t.Errorf("PATH = %q, want %q", path, want)
 	}

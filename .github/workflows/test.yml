@@ -1,5 +1,6 @@
 name: test
-on: [push, pull_request]
+# Started by hand only: runs on a private repo cost money.
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
@@ -15,6 +16,6 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: false }
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh fish
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh fish dbus gnome-keyring libsecret-tools
       - run: go vet . && go test -v .
         shell: bash

@@ -78,6 +78,13 @@ func checkShare(realHome, rel string) error {
 	if systemFolder(first) && (rest == "" || strings.EqualFold(strings.SplitN(rest, "/", 2)[0], "Keychains")) {
 		return fmt.Errorf("cannot share %q: it holds the logins of your main terminal", rel)
 	}
+	for _, p := range vaultPaths() {
+		_, above := under(clean, filepath.FromSlash(p))
+		_, below := under(filepath.FromSlash(p), clean)
+		if above || below {
+			return fmt.Errorf("cannot share %q: the container needs its own %s", rel, p)
+		}
+	}
 	target := filepath.Join(realHome, clean)
 	if _, inside := under(target, Root()); inside {
 		return fmt.Errorf("cannot share %q: it contains the containers themselves", rel)

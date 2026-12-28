@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 )
 
 // exitCode carries the exit code of a started command back to main.
@@ -39,6 +40,11 @@ func prepare(name string) ([]string, error) {
 	}
 	if err := openVault(name, home); err != nil {
 		return nil, err
+	}
+	if dir, err := os.Getwd(); err == nil {
+		if files := parentLogins(realHome, dir); len(files) > 0 {
+			fmt.Fprintf(os.Stderr, "homies: warning: tools that search parent folders, such as npm and yarn, may use your main login in %s from here\n", strings.Join(files, ", "))
+		}
 	}
 	env, _ := ContainerEnv(os.Environ(), realHome, name, c)
 	return env, nil

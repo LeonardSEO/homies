@@ -96,7 +96,7 @@ func TestSSHKey(t *testing.T) {
 func TestGitSSH(t *testing.T) {
 	real := sandbox(t)
 	env, _ := ContainerEnv([]string{"GIT_SSH_COMMAND=ssh -i " + join(real, ".ssh/main")}, real, "a", &Container{})
-	got, _ := lookup(env, "GIT_SSH_COMMAND")
+	got, _ := lookupEnv(env, "GIT_SSH_COMMAND")
 	if want := "ssh -F '" + filepath.ToSlash(sshConfig(HomeDir("a"))) + "'"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}

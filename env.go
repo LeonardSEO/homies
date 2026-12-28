@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,6 +16,7 @@ var (
 	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
 	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|^GIT_CONFIG_(COUNT|PARAMETERS|KEY_|VALUE_)`)
 	loginInURL  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
+	javaHome    = regexp.MustCompile(`\s*"-Duser\.home=[^"]*"`) // as written by homies
 	foldCase    = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
 )
 
@@ -42,6 +44,32 @@ func hasSecretName(name string) bool {
 	return secretParts.MatchString(name) || slices.ContainsFunc(secretNames, func(s string) bool { return strings.Contains(name, s) })
 }
 
+func lookupEnv(env []string, name string) (string, bool) {
+	for _, kv := range env {
+		if k, v, _ := strings.Cut(kv, "="); k == name {
+			return v, true
+		}
+	}
+	return "", false
+}
+
+func runtimeDir(home string) string { return filepath.Join(home, ".homies", "run") }
+
+func busSocket(home string) string { return filepath.Join(runtimeDir(home), "bus") }
+
+// busAddress escapes the socket path the way D-Bus wants it.
+func busAddress(home string) string {
+	var b strings.Builder
+	for _, c := range []byte(busSocket(home)) {
+		if c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || strings.IndexByte("-_/.", c) >= 0 {
+			b.WriteByte(c)
+		} else {
+			fmt.Fprintf(&b, "%%%02x", c)
+		}
+	}
+	return "unix:path=" + b.String()
+}
+
 // ContainerEnv turns base into the environment of a container. It returns the names it left out.
 func ContainerEnv(base []string, realHome, name string, c *Container) (env, dropped []string) {
 	home, bin, sep := HomeDir(name), binDir(HomeDir(name)), string(os.PathListSeparator)
@@ -51,15 +79,17 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		{"GIT_SSH_COMMAND", "ssh -F " + quoteSh(filepath.ToSlash(sshConfig(home)))},
 	}
 	if runtime.GOOS == "linux" {
-		// The user's own bus leads to the keyring of the main terminal. Nothing listens here yet, so tools use files.
-		set = append(set, [2]string{"DBUS_SESSION_BUS_ADDRESS", "unix:path=" + filepath.Join(home, ".homies", "bus")})
+		// The user's own bus and runtime folder lead to the keyring and Podman logins of the main terminal.
+		set = append(set, [2]string{"DBUS_SESSION_BUS_ADDRESS", busAddress(home)}, [2]string{"XDG_RUNTIME_DIR", runtimeDir(home)})
 	}
 	if runtime.GOOS == "windows" {
 		local := filepath.Join(home, "AppData", "Local")
 		drive := filepath.VolumeName(home)
 		set = append(set, [2]string{"USERPROFILE", home}, [2]string{"APPDATA", filepath.Join(home, "AppData", "Roaming")},
 			[2]string{"LOCALAPPDATA", local}, [2]string{"TEMP", filepath.Join(local, "Temp")}, [2]string{"TMP", filepath.Join(local, "Temp")},
-			[2]string{"HOMEDRIVE", drive}, [2]string{"HOMEPATH", home[len(drive):]})
+			[2]string{"HOMEDRIVE", drive}, [2]string{"HOMEPATH", home[len(drive):]},
+			// Git Credential Manager asks Windows for the profile and ignores USERPROFILE.
+			[2]string{"GCM_CREDENTIAL_STORE", "dpapi"}, [2]string{"GCM_DPAPI_STORE_PATH", filepath.Join(home, ".gcm", "dpapi_store")})
 	}
 	// private reports whether p belongs to the main terminal or to another container.
 	private := func(p string) bool {
@@ -75,6 +105,9 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		rel, ok := under(realHome, p)
 		return ok && rel != "." && !isShared(rel, runtime.GOOS, c)
 	}
+	java, _ := lookupEnv(base, "JAVA_TOOL_OPTIONS")
+	set = append(set, [2]string{"JAVA_TOOL_OPTIONS", strings.TrimSpace(javaHome.ReplaceAllString(java, "") + ` "-Duser.home=` + home + `"`)})
+	oldRuntime, _ := lookupEnv(base, "XDG_RUNTIME_DIR")
 	path := bin
 	pathName := "PATH"
 	for _, kv := range base {
@@ -85,6 +118,9 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		}
 		switch {
 		case slices.ContainsFunc(set, func(s [2]string) bool { return s[0] == upper }):
+			continue
+		case upper == "WAYLAND_DISPLAY" && runtime.GOOS == "linux" && !filepath.IsAbs(v):
+			env = append(env, k+"="+filepath.Join(oldRuntime, v)) // it is relative to XDG_RUNTIME_DIR, which changes
 			continue
 		case upper == "PATH":
 			pathName = k
@@ -97,7 +133,7 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 		case k == "" || upper == "PWD" || upper == "OLDPWD" || slices.Contains(c.Keep, k):
 			env = append(env, kv)
 			continue
-		case upper == "ZDOTDIR" || upper == "BASH_ENV": // would load the real startup files without restoring the container
+		case upper == "ZDOTDIR" || upper == "BASH_ENV" || upper == "GNOME_KEYRING_CONTROL": // would load the real startup files without restoring the container
 			dropped = append(dropped, k)
 			continue
 		case hasSecretName(strings.ToUpper(k)) || (loginInURL.MatchString(v) && !strings.HasSuffix(strings.ToUpper(k), "_PROXY")):

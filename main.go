@@ -23,6 +23,7 @@ const usage = `homies: Firefox containers, but for your terminal.
   homies enter <name>                open a shell in a container
   homies run <name> -- <command>     run one command in a container
   homies ssh-key <name>              show the container's SSH key, create it if needed
+  homies stop <name>                 lock the container's logins until the next start
   homies ls                          list containers
   homies bind <name> [folder]        open this container in a folder
   homies unbind [folder]             remove that link
@@ -104,6 +105,11 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		return bind(s, "", args, out)
 	case cmd == "share" && len(args) == 2:
 		return shareMore(s, args[0], args[1], out)
+	case cmd == "stop" && len(args) == 1:
+		if _, err := find(s, args[0]); err != nil {
+			return err
+		}
+		return StopVault(HomeDir(args[0]))
 	case cmd == "rm" && len(args) == 1:
 		return remove(s, args[0], in, out)
 	}
@@ -241,6 +247,9 @@ func remove(s *Store, name string, in io.Reader, out io.Writer) error {
 	answer, _ := bufio.NewReader(in).ReadString('\n')
 	if strings.TrimSpace(answer) != name {
 		return fmt.Errorf("nothing deleted")
+	}
+	if err := DeleteVault(HomeDir(name)); err != nil {
+		return err
 	}
 	if err := RemoveHome(filepath.Dir(HomeDir(name))); err != nil {
 		return err

@@ -36,6 +36,8 @@ Date: 2026-12-28. All secrets were fake, except the short-lived GitHub Actions t
 | JVM | `user.home` stays real | `JAVA_TOOL_OPTIONS=-Duser.home=...` (Windows). Prints a line on stderr |
 | .NET on Windows | asks Windows for the profile folder | no general fix |
 | Git Credential Manager on Windows | its DPAPI store leaked between containers | `GCM_CREDENTIAL_STORE=dpapi` and `GCM_DPAPI_STORE_PATH` inside the container |
+| npm, Yarn, Cargo | search the parent folders of a project, which end in the real home | no fix without changing the main terminal. homies warns when such a file holds a login. npm only reaches it when `~` has a `package.json` or `node_modules` |
+| Programs from Snap | snapd asks the system for the home folder | no fix |
 
 ## Still open
 

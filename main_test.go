@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,16 @@ func sandbox(t *testing.T) string {
 	t.Setenv("HOMIES_REAL_HOME", real)
 	t.Setenv("HOMIES_ROOT", filepath.Join(real, ".homies"))
 	t.Setenv("HOMIES_CONTAINER", "")
+	if runtime.GOOS == "darwin" {
+		// A main keychain of its own, so no test can reach the user's.
+		mkdir(t, filepath.Join(real, "Library/Keychains"))
+		mkdir(t, filepath.Join(real, "Library/Preferences"))
+		env, k := append(os.Environ(), "HOME="+real), filepath.Join(real, "Library/Keychains/main.keychain-db")
+		mustRun(t, env, "security", "create-keychain", "-p", "main", k)
+		mustRun(t, env, "security", "set-keychain-settings", k)
+		mustRun(t, env, "security", "list-keychains", "-d", "user", "-s", k)
+		mustRun(t, env, "security", "default-keychain", "-d", "user", "-s", k)
+	}
 	return real
 }
 
