@@ -3,14 +3,11 @@ version: 2
 builds:
   - env: [CGO_ENABLED=0]
     flags: [-trimpath]
-    goos: [darwin, linux, windows]
+    goos: [darwin, linux] # Windows follows when homies can start commands there
     goarch: [amd64, arm64]
 
 archives:
   - formats: [tar.gz]
-    format_overrides:
-      - goos: windows
-        formats: [zip]
 
 checksum:
   name_template: checksums.txt
@@ -19,8 +16,8 @@ release:
   github: { owner: LeonardSEO, name: homies }
   draft: true # the owner looks at it before anyone else can
 
-# The two package lists below are only written to dist/. The tap and the bucket do not exist yet.
-# To publish: create both repos, add a token for them and remove skip_upload.
+# The cask is only written to dist/, because the tap does not exist yet.
+# To publish: create that repo, add a token for it and remove skip_upload.
 homebrew_casks:
   - homepage: https://github.com/LeonardSEO/homies
     description: Separate CLI logins for every client
@@ -34,10 +31,3 @@ homebrew_casks:
           on_macos do
             run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/homies"]
           end
-
-scoops:
-  - homepage: https://github.com/LeonardSEO/homies
-    description: Separate CLI logins for every client
-    license: MIT
-    skip_upload: true
-    repository: { owner: LeonardSEO, name: scoop-bucket }
