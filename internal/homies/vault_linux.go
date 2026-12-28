@@ -1,6 +1,7 @@
 package homies
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -37,6 +38,9 @@ func callBus(home, dest, path, method string, args ...string) (string, error) {
 	defer cancel()
 	args = append([]string{"--session", "--print-reply=literal", "--dest=" + dest, path, method}, args...)
 	out, err := vaultCommand(ctx, home, "dbus-send", args...).Output()
+	if exit := new(exec.ExitError); errors.As(err, &exit) {
+		err = fmt.Errorf("%w: %s", err, bytes.TrimSpace(exit.Stderr))
+	}
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -124,7 +128,10 @@ func OpenVault(name, home string) error {
 	// The daemon also reports success after a wrong password.
 	locked, err := callBus(home, secretsName, "/org/freedesktop/secrets/collection/login",
 		"org.freedesktop.DBus.Properties.Get", "string:org.freedesktop.Secret.Collection", "string:Locked")
-	if err != nil || !strings.HasSuffix(locked, "false") {
+	if err != nil {
+		return fmt.Errorf("the keyring of %s does not answer: %w", name, err)
+	}
+	if !strings.HasSuffix(locked, "false") {
 		return fmt.Errorf("the keyring of %s stays locked (%s)", name, locked)
 	}
 	return nil

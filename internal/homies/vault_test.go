@@ -183,6 +183,23 @@ func TestVaultWithoutKeyring(t *testing.T) {
 	}
 }
 
+// Without the reason, nobody can repair a keyring that does not answer.
+func TestVaultErrorHasReason(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux only")
+	}
+	vaultContainers(t, "a")
+	bin := t.TempDir()
+	write(t, join(bin, "dbus-send"), "#!/bin/sh\ncase \"$*\" in *NameHasOwner*) echo '   boolean true';; *) echo 'Error the-reason' >&2; exit 1;; esac\n")
+	if err := os.Chmod(join(bin, "dbus-send"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	if err := OpenVault("a", HomeDir("a")); err == nil || !strings.Contains(err.Error(), "the-reason") {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestJavaHome(t *testing.T) {
 	real := sandbox(t)
 	home := HomeDir("a")
