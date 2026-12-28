@@ -1,0 +1,23 @@
+name: I tried a tool
+description: Tell which tool you used in a container, also if it just worked.
+labels: [documentation]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool and version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and version
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: How did it go?
+      description: Was it logged out in a new container? After logging in there, did your normal terminal keep its own account? Do not paste tokens or client names.
+    validations:
+      required: true

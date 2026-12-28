@@ -37,4 +37,8 @@ If you cannot run Windows, at least check that it compiles: `GOOS=windows go vet
 - Start a bug fix with a test that fails without it.
 - If you tried a new tool, add it to `docs/tested.md` with its version and your system.
 
+## Send a change
+
+Open an issue first for anything larger than a small fix. Then fork the repository, make a branch, run `gofmt -l .` and the tests above, and open a pull request. Say on which systems you ran the tests.
+
 Report security problems as described in [SECURITY.md](SECURITY.md), not in an issue.

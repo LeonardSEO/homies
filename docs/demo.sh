@@ -1,5 +1,5 @@
 #!/bin/sh
-# Records docs/demo.gif in a throwaway Linux container. From the repo root:
+# Records docs/demo.png and docs/demo.gif in a throwaway Linux container. From the repo root:
 #   GOOS=linux go build -o /tmp/homies-demo/homies .
 #   docker run --rm -v "$PWD/docs:/docs" -v /tmp/homies-demo:/build:ro --entrypoint /docs/demo.sh ghcr.io/charmbracelet/vhs
 # homies is the real program. Only gh is fake: it prints the name it finds in its login file under HOME,
@@ -30,19 +30,29 @@ set -g default-command bash
 set -g status off
 set -g pane-border-status top
 set -g pane-border-format " #{pane_title} "
-set -g pane-border-style "fg=#8a8f98"
+set -g pane-border-style "fg=#ffffff"
 set -g pane-active-border-style "fg=#ffffff"
 set -g allow-set-title off
 EOF
 
 homies new acme --color blue
 homies new globex --color orange
+gh fake-login you
 homies run acme -- gh fake-login you-at-acme
 homies run globex -- gh fake-login you-at-globex
 
-tmux new-session -d -x 88 -y 8
-tmux split-window -h
-tmux select-pane -t 0 -T "terminal 1" -P "bg=#10294d,fg=#dbeafe"
-tmux select-pane -t 1 -T "terminal 2" -P "bg=#4a2508,fg=#ffedd5"
+tmux new-session -d -x 52 -y 16
+tmux split-window -v -l 11
+tmux split-window -v -l 5
+tmux select-pane -t 0 -T "your normal terminal" -P "bg=#202329,fg=#f3f4f6"
+tmux select-pane -t 1 -T "terminal for acme" -P "bg=#10294d,fg=#dbeafe"
+tmux select-pane -t 2 -T "terminal for globex" -P "bg=#4a2508,fg=#ffedd5"
 tmux select-pane -t 0
+cd /docs && vhs demo-still.tape
+rm still.gif
+tmux kill-server
+
+cd "$HOME" && mkdir -p work/acme work/globex personal
+homies bind acme work/acme && homies bind globex work/globex
+echo 'eval "$(/usr/local/bin/homies hook bash)"' >>.bashrc
 cd /docs && vhs demo.tape

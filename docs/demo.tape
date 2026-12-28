@@ -1,38 +1,37 @@
-# The demo in the README. Record it with docs/demo.sh.
-# homies is real. The gh in this recording is a fake script and both accounts are made up.
-# The two background colors are set by tmux, not by homies.
+# The recording in the README: switching by directory. Record it with docs/demo.sh.
+# homies is real. gh is a fake script and the accounts are made up.
 Output demo.gif
 
 Set Shell bash
-Set Width 1200
-Set Height 250
-Set FontSize 20
-Set Padding 10
+Set Width 1280
+Set Height 510
+Set FontSize 34
+Set Padding 20
 Set Framerate 20
-Set TypingSpeed 45ms
+Set TypingSpeed 40ms
 
 Hide
-Type "tmux attach"
+Type "cd ~ && exec bash"
 Enter
 Sleep 1s
+Ctrl+L
 Show
 
-Sleep 500ms
-Type "homies enter acme"
+Type "cd ~/work/acme"
 Enter
-Sleep 700ms
-Ctrl+B
-Right
-Type "homies enter globex"
-Enter
-Sleep 900ms
-Ctrl+B
-Left
+Sleep 600ms
 Type "gh api user --jq .login"
 Enter
 Sleep 900ms
-Ctrl+B
-Right
+Type "cd ~/work/globex"
+Enter
+Sleep 600ms
 Type "gh api user --jq .login"
 Enter
-Sleep 3s
+Sleep 900ms
+Type "cd ~/personal"
+Enter
+Sleep 600ms
+Type "gh api user --jq .login"
+Enter
+Sleep 2s

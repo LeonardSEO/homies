@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A login shows up where it should not
+    url: https://github.com/LeonardSEO/homies/security/advisories/new
+    about: Please report this privately, not in an issue.

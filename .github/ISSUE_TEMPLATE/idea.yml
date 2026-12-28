@@ -1,0 +1,15 @@
+name: Idea
+description: Something homies should do, or do differently.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you run into?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: homies has no code per tool. An idea that works for every tool has the best chance.

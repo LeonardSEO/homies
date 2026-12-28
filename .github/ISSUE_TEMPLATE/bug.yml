@@ -1,0 +1,30 @@
+name: Something does not work
+description: A command fails, or a tool behaves differently in a container.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Does a login show up in the wrong place? Please [report that privately](https://github.com/LeonardSEO/homies/security/advisories/new).
+        Remove tokens, account names and client names from everything you paste.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The commands, starting with `homies new` if you can.
+      render: sh
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: Your system
+      description: Operating system and version, shell, output of `homies --version`, and the version of the tool.
+    validations:
+      required: true

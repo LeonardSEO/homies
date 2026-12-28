@@ -1,52 +1,53 @@
 # homies
 
-Firefox containers, but for your terminal.
+**Stay logged in to all your clients' accounts at once.** Like Firefox containers, but for your terminal.
 
-![Two terminals run the same gh command. The first prints you-at-acme, the second prints you-at-globex.](docs/demo.gif)
+Most command line tools remember one login at a time. homies gives each client a container with its own logins. The tools and projects you already have come along.
 
-<sub>homies in this recording is real. `gh` is a fake script and both accounts are made up. The background colors come from tmux. See [docs/demo.sh](docs/demo.sh).</sub>
+<img src="docs/demo.png" width="100%" alt="Three terminals run the same gh command. The normal terminal prints you, the one for acme prints you-at-acme, the one for globex prints you-at-globex.">
 
-If you work for several clients, you probably have several accounts for the same command line tools. Most tools remember one login at a time. homies gives each client a container with its own logins, so you can use both accounts at once, in two terminals next to each other.
+<sub>homies in these images is real. `gh` is a fake script and the accounts are made up. The background colors come from tmux. See [docs/demo.sh](docs/demo.sh).</sub>
 
-It works on macOS and Linux. **On Windows it does not start commands yet**, see [What is separated](#what-is-separated).
+> [!NOTE]
+> **Early beta for macOS and Linux.** Real tools were tested with made-up accounts. Not confirmed yet: a complete login through the browser, and logins on macOS after sleep or a restart. On Windows homies does not start commands yet.
 
-## Install
+## Quick start
+
+You need [Go](https://go.dev/dl/) 1.27.5 or newer, and `~/go/bin` in your `PATH`.
 
 ```sh
 go install github.com/LeonardSEO/homies@latest
+homies new acme
+homies run acme -- gh auth status
 ```
 
-This needs Go 1.27.5 or newer, and `~/go/bin` in your `PATH`. Ready-made downloads, Homebrew and Scoop are planned.
+This example uses GitHub's `gh`. You can try another tool, but read the [known limits](#known-limits) first. Even if you are logged in to GitHub right now, you should see:
 
-## Start
+```text
+Created acme (blue). Your installed tools are there, your logins are not.
+You are not logged into any GitHub hosts. To log in, run: gh auth login
+```
+
+Now open the container and log in the way you always do:
 
 ```sh
-homies new acme      # create a container
-homies enter acme    # open a shell in it
-gh auth login        # log in the way you always do
+homies enter acme
+gh auth login
 ```
 
-Type `exit` to leave. The login stays in the container for next time. Your normal terminal does not see it and keeps its own.
-
-To run one command without opening a shell:
-
-```sh
-homies run acme -- gh api user --jq .login
-```
-
-Other commands:
-
-| Command | What it does |
-|---|---|
-| `homies ls` | list your containers |
-| `homies ssh-key acme` | show the container's own SSH key, and create it if needed |
-| `homies share acme ~/.sometool` | let the container use one more path from your home folder. If that path holds a login, the login is shared too |
-| `homies stop acme` | lock the container's secret store until the next start |
-| `homies rm acme` | delete the container and its logins, after you type its name |
+Check the account name in the browser before you approve. Type `exit` to leave. The login stays in `acme` for next time, and your normal terminal keeps its own.
 
 ## Switch by directory
 
-You can let a folder open its container. Add one line to the startup file of your shell. Use the full path that `command -v homies` prints, because these files can run before `homies` is in your `PATH`:
+You can also let a folder open its container:
+
+![Going into work/acme switches gh to you-at-acme. Going into work/globex switches it to you-at-globex. Outside both folders it is you again.](docs/demo.gif)
+
+```sh
+homies bind acme ~/work/acme
+```
+
+This needs one line in the startup file of your shell. Use the full path that `command -v homies` prints:
 
 | Shell | File | Line |
 |---|---|---|
@@ -54,68 +55,64 @@ You can let a folder open its container. Add one line to the startup file of you
 | bash | top of `~/.bashrc` | `eval "$(/full/path/to/homies hook bash)"` |
 | fish | last line of `~/.config/fish/config.fish` | `/full/path/to/homies hook fish \| source` |
 
-For bash, `~/.bash_profile` must also load `~/.bashrc`. Add `export BASH_ENV="$HOME/.bashrc"` there if scripts and coding agents should switch too.
+Then open a new terminal. The prompt now starts with `[acme]` in that folder. Two things to know:
 
-Open a new terminal and link a folder:
+- **A plain `cd` or `cd ~` does not leave the container**, because `~` is the container's own home folder there.
+- **A shell that you opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder of another client, and its prompt has no mark. `echo $HOMIES_CONTAINER` shows where you are.
 
-```sh
-homies bind acme ~/work/acme
-cd ~/work/acme
-```
+[More about switching](docs/usage.md#switch-by-directory), also for scripts and coding agents.
 
-In that folder and below it, your shell uses the logins of `acme` and the prompt starts with `[acme]`. When you leave, it goes back to your own. `homies unbind ~/work/acme` removes the link.
+## Commands
 
-If homies cannot open a container, for example because its settings are damaged, the prompt shows `[homies error]` and your main logins are out of reach in that shell. A program you start inside a container, such as an editor or tmux, stays in it. If you uninstall homies, remove the line as well.
+| Command | What it does |
+|---|---|
+| `homies new acme` | create a container |
+| `homies enter acme` | open a shell in it |
+| `homies run acme -- <command>` | run one command in it |
+| `homies ls` | list your containers |
+| `homies bind acme ~/work/acme` | let a folder open it. `homies unbind ~/work/acme` undoes this |
+| `homies ssh-key acme` | show its own SSH key, and create it if needed |
+| `homies share acme ~/.sometool` | let it use one more path from your home folder. A login in that path is shared too |
+| `homies browser acme firefox` | [open login pages in the Firefox container](docs/usage.md#open-login-pages-in-the-matching-firefox-container) with the same name |
+| `homies stop acme` | lock its secret store until the next start |
+| `homies rm acme` | delete it and its logins, after you type its name |
 
-## Open login pages in the matching Firefox container
+## How it works
 
-Many tools open a browser to log in, and that browser may be signed in as someone else. homies can send those pages to the Firefox container with the same name. Install the extension [Open external links in a container](https://addons.mozilla.org/firefox/addon/open-url-in-container/), then:
+homies has no list of supported tools. It changes two things that tools already rely on:
 
-```sh
-homies browser acme firefox    # turn it on
-homies browser acme default    # turn it off again
-```
-
-This is off by default, and the final step inside Firefox has not been tested yet. Firefox may ask for confirmation. Tools that start the browser in an unusual way still open your default browser, so check the account name before you approve a login.
-
-## Works with CLIs we've never heard of
-
-homies does not need to know a tool to keep its logins apart. It changes two things that tools already rely on:
-
-1. **Its own `HOME`.** Most tools keep their settings and logins in files under your home folder. A container has a different home folder, so a tool finds nothing there and asks you to log in.
+1. **Its own `HOME`.** Most tools keep their logins in files under your home folder. A container has a different one, so a tool finds nothing there and asks you to log in.
 2. **Its own secret store.** Other tools use the macOS keychain or the Linux keyring. Each container has a separate one.
 
-Every process started in the container gets the same treatment, including scripts and the tools they call.
+Everything you start in the container gets the same treatment, including scripts and the tools they call.
 
-Your work is still there. The normal, visible folders in your home folder are linked into the container, and so are the places where packages and language versions are installed. Your shell and git settings are loaded without the logins homies recognizes in them. Variables that look like secrets, such as `GH_TOKEN`, are left out. Other hidden files and folders, and most of `~/Library` on macOS, stay out unless you share them.
-
-homies does have a little extra code for git and npm, to bring your settings along without the logins, and for programs that ignore `HOME`, such as SSH and Java. For SSH this means: `ssh`, `scp`, `sftp` and git over SSH use the container's own key and not your SSH agent.
-
-## What is separated
-
-| | macOS | Linux | Windows |
-|---|---|---|---|
-| Status | works | works | refuses to start commands |
-| Logins in files under `HOME` | yes | yes | not yet |
-| Logins in the system's secret store | yes, own keychain | yes, own keyring if `gnome-keyring` and `dbus` are installed. Without them, homies starts no keyring | not yet |
-| SSH keys and agent | yes | yes | not yet |
-| How it was checked | test suite and the tools below | test suite in Debian trixie on ARM. The tools below were not tried | only parts of the approach, see [docs/spike.md](docs/spike.md) |
-
-These tools had a fake login in the main terminal and were logged out in a new container, on macOS 27.3:
-
-| Tool | Version |
+| In every container | Separate for each container |
 |---|---|
-| `gh` | 2.108.0 |
-| `supabase` | 3.8.0 |
-| `vercel` | 48.10.4 |
-| `wrangler` | 4.45.3 |
-| `npm` | 10.9.9, with one exception below |
+| normal, visible folders in your home folder, such as `~/work` | logins that tools save in your home folder or the secret store |
+| installed tools, packages and language versions | SSH keys. Your SSH agent is not used |
+| your shell and git settings | other hidden files and folders, and most of `~/Library` on macOS, unless you share them |
 
-For `git-credential-osxkeychain`, a login saved in one container was absent in another. A complete login through the browser has not been tested yet. Details are in [docs/tested.md](docs/tested.md).
+homies leaves the logins it recognizes out of your settings, and drops variables that look like secrets, such as `GH_TOKEN`. There is a little extra code for git and npm settings, and for programs that ignore `HOME`, such as SSH and Java.
+
+## What was tested
+
+On macOS 27.3, the normal terminal and two containers each had their own made-up login in `gh`, `supabase`, `vercel`, `wrangler`, `npm`, `uv`, `pip` and git over HTTPS. Asked at the same moment, each saw only its own account. For git over SSH, a server that knew the key of one container refused the other.
+
+On Linux, the test suite passes in Debian trixie on ARM. The tools above were not tried there. Install `gnome-keyring` and `dbus` to give each container its own keyring. Without them, homies starts none.
+
+Versions and details are in [docs/tested.md](docs/tested.md).
+
+## Why not…
+
+- **Log out and in again, or a switch command?** One account is active at a time, in every terminal. homies keeps them all open.
+- **direnv?** It sets variables per folder. That works well for tools that read a token from a variable, but you set it up for each tool, and logins in the keychain stay shared.
+- **Docker?** It separates more, but your tools have to be installed in the image and your files mounted.
+- **A separate system user?** It also separates more, but your files and installed tools do not come along.
 
 ## Known limits
 
-- **Sleep and restart on macOS are still being checked.** Logins should survive both, but that is not confirmed.
+homies is not a sandbox. It prevents mistakes, such as deploying with the wrong account. It does not protect you from malicious code: a program in a container runs as your user and can still read your other files, including those of other containers. See [SECURITY.md](SECURITY.md).
+
 - **Visible folders are shared.** A login that a tool or project keeps in a folder such as `~/work` is the same in every container.
 - **npm, Yarn and Cargo also search parent folders.** From a project in your home folder they can reach a login in your real home folder. For npm this happens only when your home folder itself is a Node project. homies warns you when it sees such a file.
 - **Some programs ignore `HOME`.** Programs installed with Snap do, and so do signed macOS apps that use the data protection keychain. They are not separated.
@@ -123,10 +120,18 @@ For `git-credential-osxkeychain`, a login saved in one container was absent in a
 - **Playwright downloads its browsers again** for each container, because the shared folder can also hold a browser profile with logins.
 - **Existing logins are not copied.** You log in once per container.
 
-## What homies is not
+[docs/tested.md](docs/tested.md#known-limits-on-every-system) lists the rarer cases.
 
-homies is not a sandbox. It prevents mistakes, such as deploying with the wrong account. It does not protect you from malicious code: a program in a container runs as your user and can still read your other files, including those of other containers. See [SECURITY.md](SECURITY.md).
+## Uninstall
+
+1. Remove the `homies hook` line from your shell's startup file, and open a new terminal.
+2. Run `homies ls`, and `homies rm <name>` for each container. This deletes the logins on your computer. To end them at the service too, log out in the container first.
+3. When `homies ls` is empty, delete `~/.homies` and the program itself, which `command -v homies` finds.
+
+## Contributing
+
+Did you try a tool that is not listed? [Tell me how it went](https://github.com/LeonardSEO/homies/issues/new/choose), also if it just worked. To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). If a login shows up where it should not, [report it privately](SECURITY.md#report-a-problem).
 
 ## License
 
-[MIT](LICENSE). To help out, read [CONTRIBUTING.md](CONTRIBUTING.md).
+[MIT](LICENSE). homies is not affiliated with Mozilla or Firefox.
