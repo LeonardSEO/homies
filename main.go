@@ -29,6 +29,7 @@ const usage = `homies: Firefox containers, but for your terminal.
   homies unbind [folder]             remove that link
   homies hook <zsh|bash|fish>        switch by folder, put this in .zshenv: eval "$(/full/path/to/homies hook zsh)"
   homies share <name> <path>         share an extra path from your home folder
+  homies browser <name> firefox      open web links in the Firefox container with the same name (undo: default)
   homies rm <name>                   delete a container and its logins
 `
 
@@ -75,6 +76,9 @@ func command(args []string, in io.Reader, out io.Writer) error {
 	if cmd == "ssh-tool" && len(args) >= 1 && sshTool(args[0]) != "" {
 		return runSSHTool(sshTool(args[0]), args[1:])
 	}
+	if cmd == "open-tool" {
+		return runOpenTool(args)
+	}
 	if cmd == "enter" && len(args) == 1 {
 		return Enter(args[0])
 	}
@@ -116,6 +120,8 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		return bind(s, "", args, out)
 	case cmd == "share" && len(args) == 2:
 		return shareMore(s, args[0], args[1], out)
+	case cmd == "browser" && len(args) == 2:
+		return setBrowser(s, args[0], args[1], out)
 	case cmd == "stop" && len(args) == 1:
 		if _, err := find(s, args[0]); err != nil {
 			return err

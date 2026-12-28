@@ -84,6 +84,11 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 	if runtime.GOOS == "darwin" {
 		set = append(set, [2]string{"CFFIXED_USER_HOME", home}) // Apple's libraries ignore HOME
 	}
+	if c.Browser == "firefox" {
+		// Only the name: gh and others split this value at spaces, and Vite expects exactly "open".
+		set = append(set, [2]string{"BROWSER", browserTool()})
+	}
+	_, nested := lookupEnv(base, "HOMIES_CONTAINER")
 	if runtime.GOOS == "linux" {
 		// The user's own bus and runtime folder lead to the keyring and Podman logins of the main terminal.
 		set = append(set, [2]string{"DBUS_SESSION_BUS_ADDRESS", busAddress(home)}, [2]string{"XDG_RUNTIME_DIR", runtimeDir(home)})
@@ -121,6 +126,9 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 					path += sep + p
 				}
 			}
+			continue
+		case upper == "BROWSER" && nested && v == browserTool(): // left over from another choice
+			dropped = append(dropped, k)
 			continue
 		case k == "" || upper == "PWD" || upper == "OLDPWD" || slices.Contains(c.Keep, k):
 			env = append(env, kv)
