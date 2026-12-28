@@ -1,0 +1,216 @@
+// Command homies gives every client its own home folder, so every CLI keeps separate logins.
+package main
+
+import (
+	"bufio"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// exitRefused means homies stopped before starting anything.
+const exitRefused = 78
+
+const usage = `homies: Firefox containers, but for your terminal.
+
+  homies new <name> [--color blue]   create a container
+  homies ls                          list containers
+  homies bind <name> [folder]        open this container in a folder
+  homies unbind [folder]             remove that link
+  homies share <name> <path>         share an extra path from your home folder
+  homies rm <name>                   delete a container and its logins
+`
+
+func main() {
+	if err := command(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "homies:", err)
+		os.Exit(exitRefused)
+	}
+}
+
+func command(args []string, in io.Reader, out io.Writer) error {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprint(out, usage)
+		return nil
+	}
+	cmd, args := args[0], args[1:]
+	if cmd == "reapply" && len(args) == 1 {
+		script, err := Reapply(args[0])
+		if err == nil {
+			fmt.Fprint(out, script)
+		}
+		return err
+	}
+	s, err := Load()
+	if err != nil {
+		return err
+	}
+	switch {
+	case cmd == "new" && len(args) >= 1:
+		return newContainer(s, args[0], args[1:], out)
+	case cmd == "ls" && len(args) == 0:
+		for _, name := range slices.Sorted(maps.Keys(s.Containers)) {
+			c := s.Containers[name]
+			fmt.Fprintf(out, "%-20s %-8s %s\n", name, c.Color, strings.Join(c.Dirs, ", "))
+		}
+		return nil
+	case cmd == "bind" && (len(args) == 1 || len(args) == 2):
+		return bind(s, args[0], args[1:], out)
+	case cmd == "unbind" && len(args) <= 1:
+		return bind(s, "", args, out)
+	case cmd == "share" && len(args) == 2:
+		return shareMore(s, args[0], args[1], out)
+	case cmd == "rm" && len(args) == 1:
+		return remove(s, args[0], in, out)
+	}
+	return fmt.Errorf("unknown command or arguments, see: homies help")
+}
+
+func find(s *Store, name string) (*Container, error) {
+	if c := s.Containers[name]; c != nil {
+		return c, nil
+	}
+	return nil, fmt.Errorf("no container named %q, see: homies ls", name)
+}
+
+func newContainer(s *Store, name string, args []string, out io.Writer) error {
+	flags := flag.NewFlagSet("new", flag.ContinueOnError)
+	color := flags.String("color", colors[len(s.Containers)%len(colors)], strings.Join(colors, ", "))
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	switch {
+	case !validName.MatchString(name):
+		return fmt.Errorf("invalid name %q: use lowercase letters, digits and dashes", name)
+	case !slices.Contains(colors, *color) || flags.NArg() > 0:
+		return fmt.Errorf("pick one color: %s", strings.Join(colors, ", "))
+	case s.Containers[name] != nil:
+		return fmt.Errorf("container %q already exists", name)
+	}
+	dir := filepath.Dir(HomeDir(name))
+	if _, err := os.Lstat(dir); err == nil {
+		return fmt.Errorf("%s already exists and may hold old logins, move it away first", dir)
+	}
+	realHome, err := RealHome()
+	if err != nil {
+		return err
+	}
+	c := &Container{Color: *color}
+	if err := BuildHome(realHome, HomeDir(name), c); err != nil {
+		return errors.Join(err, RemoveHome(dir))
+	}
+	s.Containers[name] = c
+	if err := s.Save(); err != nil {
+		return errors.Join(err, RemoveHome(dir))
+	}
+	fmt.Fprintf(out, "Created %s (%s). Your installed tools are there, your logins are not.\n", name, c.Color)
+	return nil
+}
+
+// bind links a folder to a container. An empty name only removes the existing link.
+func bind(s *Store, name string, args []string, out io.Writer) error {
+	dir := "."
+	if len(args) == 1 {
+		dir = args[0]
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	info, statErr := os.Stat(dir)
+	if name != "" {
+		if _, err := find(s, name); err != nil {
+			return err
+		}
+		if statErr != nil || !info.IsDir() {
+			return fmt.Errorf("%s is not a folder", dir)
+		}
+		if dir, err = filepath.EvalSymlinks(dir); err != nil {
+			return err
+		}
+	}
+	removed := false
+	for _, c := range s.Containers {
+		c.Dirs = slices.DeleteFunc(c.Dirs, func(d string) bool {
+			other, err := os.Stat(d)
+			same := samePath(d, dir) || (err == nil && statErr == nil && os.SameFile(info, other))
+			removed = removed || same
+			return same
+		})
+	}
+	if name == "" {
+		if !removed {
+			return fmt.Errorf("%s is not linked to a container", dir)
+		}
+		fmt.Fprintf(out, "%s no longer opens a container\n", dir)
+		return s.Save()
+	}
+	s.Containers[name].Dirs = append(s.Containers[name].Dirs, dir)
+	if err := s.Save(); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s now opens %s\n", dir, name)
+	return nil
+}
+
+func shareMore(s *Store, name, path string, out io.Writer) error {
+	c, err := find(s, name)
+	if err != nil {
+		return err
+	}
+	realHome, err := RealHome()
+	if err != nil {
+		return err
+	}
+	if filepath.IsAbs(path) {
+		rel, ok := under(realHome, path)
+		if !ok {
+			return fmt.Errorf("%s is outside your home folder, containers can already reach it", path)
+		}
+		path = rel
+	}
+	path = filepath.ToSlash(filepath.Clean(path))
+	if _, err := os.Stat(filepath.Join(realHome, path)); err != nil {
+		return err
+	}
+	if !slices.Contains(c.Shared, path) {
+		c.Shared = append(c.Shared, path)
+	}
+	if err := BuildHome(realHome, HomeDir(name), c); err != nil {
+		return err
+	}
+	if err := s.Save(); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s now shares %s with your main terminal, including any login stored there\n", name, path)
+	return nil
+}
+
+func remove(s *Store, name string, in io.Reader, out io.Writer) error {
+	if _, err := find(s, name); err != nil {
+		return err
+	}
+	if os.Getenv("HOMIES_CONTAINER") == name {
+		return fmt.Errorf("leave %s before you delete it", name)
+	}
+	fmt.Fprintf(out, "This deletes every login in %s. Shared folders stay. Type the name to confirm: ", name)
+	answer, _ := bufio.NewReader(in).ReadString('\n')
+	if strings.TrimSpace(answer) != name {
+		return fmt.Errorf("nothing deleted")
+	}
+	if err := RemoveHome(filepath.Dir(HomeDir(name))); err != nil {
+		return err
+	}
+	delete(s.Containers, name)
+	if err := s.Save(); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Deleted %s\n", name)
+	return nil
+}
