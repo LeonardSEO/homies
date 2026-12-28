@@ -117,10 +117,22 @@ var loginFiles = []string{
 	".gnupg/secring.gpg", "Library/Keychains/login.keychain-db", "Library/Application Support/com.vercel.cli/auth.json",
 	"Library/Preferences/.wrangler/config/default.toml", "AppData/Roaming/GitHub CLI/hosts.yml",
 	"AppData/Roaming/uv/credentials/credentials.toml", "AppData/Roaming/com.vercel.cli/Data/auth.json",
+	// The Playwright MCP server keeps a whole browser profile between the browsers.
+	"Library/Caches/ms-playwright/mcp-chrome-1/Default/Cookies", ".cache/ms-playwright/mcp-chrome-1/Default/Cookies", "AppData/Local/ms-playwright/mcp-chrome-1/Default/Cookies",
+	"AppData/Local/pnpm/config/rc", "AppData/Local/pnpm/config/auth.ini",
 }
 
 func TestLoginsStayOut(t *testing.T) {
 	real := sandbox(t)
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		for _, p := range installPaths(goos) {
+			for _, f := range loginFiles {
+				if strings.HasPrefix(f, p+"/") {
+					t.Errorf("%s shares %s", goos, f)
+				}
+			}
+		}
+	}
 	for _, f := range loginFiles {
 		write(t, join(real, f), "secret")
 	}

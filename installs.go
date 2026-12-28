@@ -20,13 +20,13 @@ var commonInstalls = []string{
 var osInstalls = map[string][]string{
 	"darwin": {
 		"Library/Python", "Library/pnpm", "Library/Caches/pip", "Library/Caches/Homebrew", "Library/Caches/go-build",
-		"Library/Caches/ms-playwright", "Library/Caches/node-gyp", "Library/Caches/deno",
+		"Library/Caches/node-gyp", "Library/Caches/deno",
 	},
-	"linux": {".cache/go-build", ".cache/ms-playwright", ".cache/node-gyp", ".cache/deno"},
+	"linux": {".cache/go-build", ".cache/node-gyp", ".cache/deno"},
 	"windows": {
 		"AppData/Roaming/npm", "AppData/Roaming/Python", "AppData/Roaming/nvm", "AppData/Roaming/uv/python", "AppData/Roaming/uv/tools",
-		"AppData/Local/Programs/Python", "AppData/Local/pip", "AppData/Local/uv/cache", "AppData/Local/pnpm",
-		"AppData/Local/go-build", "AppData/Local/ms-playwright",
+		"AppData/Local/Programs/Python", "AppData/Local/pip", "AppData/Local/uv/cache", "AppData/Local/pnpm/global", "AppData/Local/pnpm/store",
+		"AppData/Local/go-build",
 	},
 }
 
