@@ -263,7 +263,35 @@ func TestHookStartInside(t *testing.T) {
 
 func TestHookPlainCd(t *testing.T) {
 	hookShells(t, func(t *testing.T, h *hooked) {
-		h.has(h.c(h.a, "cd; echo \"$HOMIES_CONTAINER@$PWD@$HOME\""), "a@"+HomeDir("a")+"@"+HomeDir("a"))
+		const show = "; echo \"<$HOMIES_CONTAINER@$PWD@$HOME>\""
+		main := func(dir string) string { return "<@" + dir + "@" + h.real + ">" }
+		in := func(name, dir string) string { return "<" + name + "@" + dir + "@" + HomeDir(name) + ">" }
+		for _, cd := range []string{"cd", "cd ~", "cd \"$HOME\"", "cd ~; cd ~"} {
+			h.has(h.c(h.out, "cd '"+h.a+"'; "+cd+show), main(h.real))
+		}
+		h.has(h.c(h.a, "cd ~"+show), main(h.real)) // a terminal that opened in the folder
+		// Folders reached through ~ are the real ones, so going up does not end in a container.
+		h.has(h.c(h.a, "cd ~/w/a/sub"+show+"; cd ~/w/b"+show+"; cd ~/out"+show+"; cd .."+show),
+			in("a", h.a+"/sub"), in("b", h.b), main(h.out), main(h.real))
+		// Hidden folders are the container's own.
+		h.has(h.c(h.a, "cd ~/.homies"+show), in("a", HomeDir("a")+"/.homies"))
+		out := h.interactive(h.a, "cd ~", "echo 1"+show, "cd -", "echo 2"+show)
+		h.has(out, main(h.real), in("a", h.a))
+		if out, err := run(t, append(slices.Clone(h.env), "PWD="+h.a), "", "/bin/sh", "-c", "cd '"+h.a+"' && exec '"+h.path+"' -c 'cd ~; echo $GH_TOKEN'"); err != nil || !strings.Contains(out, "main") {
+			t.Errorf("the main login is not back: %v %s", err, out)
+		}
+	})
+}
+
+func TestEnterWarnsInOtherFolder(t *testing.T) {
+	hookShells(t, func(t *testing.T, h *hooked) {
+		out := h.interactive(h.out, "env SHELL='"+h.path+"' '"+homiesBin+"' enter a", "cd '"+h.a+"'", "echo O''NE", "cd '"+h.b+"/'", "echo TW''O", "exit")
+		const warning = "opens b, but this shell stays in a"
+		before, after, _ := strings.Cut(out, "ONE")
+		h.hasNot(before, warning)
+		if n := strings.Count(after, warning); n != 1 {
+			t.Errorf("%d warnings in %s", n, after)
+		}
 	})
 }
 

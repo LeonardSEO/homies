@@ -1,10 +1,14 @@
 name: test
-# Started by hand only: runs on a private repo cost money.
-on: workflow_dispatch
+# Runs on a private repo cost money, so there it only starts by hand. "public" starts it when the repo opens up.
+on:
+  public:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:

@@ -55,10 +55,9 @@ This needs one line in the startup file of your shell. Use the full path that `c
 | bash | top of `~/.bashrc` | `eval "$(/full/path/to/homies hook bash)"` |
 | fish | last line of `~/.config/fish/config.fish` | `/full/path/to/homies hook fish \| source` |
 
-Then open a new terminal. The prompt now starts with `[acme]` in that folder. Two things to know:
+Then open a new terminal. The prompt now starts with `[acme]` in that folder. When you leave it, also with a plain `cd`, you are back in your own accounts.
 
-- **A plain `cd` or `cd ~` does not leave the container**, because `~` is the container's own home folder there.
-- **A shell that you opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder of another client. In zsh, bash and fish its prompt keeps showing `[acme]`.
+A shell that you opened yourself with `homies enter` does not switch. It stays in that container until you type `exit`. In zsh, bash and fish its prompt keeps showing `[acme]`, and homies warns you when you go to a folder of another client.
 
 [More about switching](docs/usage.md#switch-by-directory), also for scripts and coding agents.
 

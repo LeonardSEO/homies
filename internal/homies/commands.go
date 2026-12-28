@@ -85,6 +85,9 @@ func command(version string, args []string, in io.Reader, out io.Writer) error {
 		fmt.Fprint(out, script)
 		return err
 	}
+	if cmd == "check-folder" && len(args) == 1 {
+		return checkFolder(args[0], out)
+	}
 	if cmd == "ssh-tool" && len(args) >= 1 && sshTool(args[0]) != "" {
 		return runSSHTool(sshTool(args[0]), args[1:])
 	}
@@ -155,6 +158,19 @@ func command(version string, args []string, in io.Reader, out io.Writer) error {
 		return remove(s, args[0], out)
 	}
 	return errors.New("unknown command or arguments, see: homies help")
+}
+
+// checkFolder warns in a shell of "homies enter", which stays in its container on purpose.
+func checkFolder(dir string, out io.Writer) error {
+	s, err := Load()
+	if err != nil {
+		return err
+	}
+	here := os.Getenv("HOMIES_CONTAINER")
+	if name, _ := s.Match(dir); name != "" && name != here {
+		fmt.Fprintf(out, "homies: this folder opens %s, but this shell stays in %s. Type exit to leave.\n", name, here)
+	}
+	return nil
 }
 
 func find(s *Store, name string) (*Container, error) {

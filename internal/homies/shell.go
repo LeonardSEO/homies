@@ -94,7 +94,13 @@ func promptMarks(name, color string) map[string]string {
 	}
 	bash := fill(`if [[ $- == *i* ]]; then
 _homies_tag='\[\e[38;5;@COLOR@m\][@NAME@]\[\e[0m\] '
-_homies_show() { [[ "${HOMIES_CONTAINER-}" != @NAME@ ]] || PS1="$_homies_tag${PS1#"$_homies_tag"}"; }
+_homies_show() {
+  [[ "${HOMIES_CONTAINER-}" == @NAME@ ]] || return 0
+  PS1="$_homies_tag${PS1#"$_homies_tag"}"
+  [[ "$PWD" != "${_homies_seen-}" ]] || return 0
+  _homies_seen=$PWD
+  "${HOMIES_BIN:-homies}" check-folder "$PWD" 2>/dev/null </dev/null
+}
 if [[ "${PROMPT_COMMAND[*]-}" != *_homies_show* ]]; then
   # The test is for a child shell that inherits an exported PROMPT_COMMAND.
   _homies_cmd='! declare -F _homies_show >/dev/null || _homies_show'
@@ -111,7 +117,13 @@ fi
 		".bashrc":       bash,
 		".bash_profile": bash,
 		".zshrc": fill(`_homies_tag='%F{@COLOR@}[@NAME@]%f '
-_homies_show() { [[ "$HOMIES_CONTAINER" != @NAME@ ]] || PS1="$_homies_tag${PS1#"$_homies_tag"}" }
+_homies_show() {
+  [[ "${HOMIES_CONTAINER-}" == @NAME@ ]] || return 0
+  PS1="$_homies_tag${PS1#"$_homies_tag"}"
+  [[ "$PWD" != "${_homies_seen-}" ]] || return 0
+  _homies_seen=$PWD
+  "${HOMIES_BIN:-homies}" check-folder "$PWD" 2>/dev/null </dev/null
+}
 typeset -ga precmd_functions
 precmd_functions=(${precmd_functions:#_homies_show} _homies_show)
 `),
@@ -125,7 +137,13 @@ precmd_functions=(${precmd_functions:#_homies_show} _homies_show)
     end
     function fish_prompt
         set -l _homies_s $status
-        test "$HOMIES_CONTAINER" != @NAME@; or printf '\e[38;5;%sm[%s]\e[0m ' @COLOR@ @NAME@
+        if test "$HOMIES_CONTAINER" = @NAME@
+            if test "$PWD" != "$_homies_seen"
+                set -g _homies_seen $PWD
+                $HOMIES_BIN check-folder "$PWD" 2>/dev/null </dev/null
+            end
+            printf '\e[38;5;%sm[%s]\e[0m ' @COLOR@ @NAME@
+        end
         _homies_exit $_homies_s
         _homies_own_prompt
     end

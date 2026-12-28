@@ -171,6 +171,38 @@ func mainEnv(current map[string]string, saved map[string]change, realHome string
 	return env
 }
 
+// outside translates a folder below the home of a container to the same folder in the real home.
+// So "cd ~" leaves the container, and "cd .." from a shared folder does not end up in one.
+// Folders that only the container has stay as they are.
+func outside(dir, home, realHome string) string {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return dir
+	}
+	if own, err := os.Stat(home); err == nil && os.SameFile(info, own) {
+		return realHome
+	}
+	if rel, ok := under(home, dir); ok {
+		target := filepath.Join(realHome, rel)
+		if real, err := os.Stat(target); err == nil && os.SameFile(info, real) {
+			return target
+		}
+	}
+	return dir
+}
+
+// moveTo changes folder without a trace, so "cd -" still goes back to where the user came from.
+func moveTo(shell, dir string) string {
+	switch shell {
+	case "fish":
+		return "builtin cd " + quoteFish(dir) + "\n"
+	case "zsh":
+		// zsh ignores a new OLDPWD, only a visit to that folder counts.
+		return "builtin cd -q -- \"$OLDPWD\" 2>/dev/null; builtin cd -q -- " + quoteSh(dir) + "\n"
+	}
+	return "_homies_from=\"${OLDPWD-}\"; builtin cd -- " + quoteSh(dir) + " && OLDPWD=\"$_homies_from\"; unset _homies_from\n"
+}
+
 // HookEnv returns the commands that bring one shell from its current environment to the one that belongs to cwd.
 // The hook adds HOMIES_HOOK_SHELL, HOMIES_HOOK_STATE and HOMIES_HOOK_START to current.
 // It can return a script and an error together: that script takes the main logins away.
@@ -209,6 +241,12 @@ func HookEnv(cwd string, current []string) (script string, err error) {
 		return "", err
 	}
 
+	move := ""
+	if old := string(saved["HOME"].Here); old != "" && !atStart {
+		if dir := outside(cwd, old, realHome); dir != cwd {
+			cwd, move = dir, moveTo(shell, dir)
+		}
+	}
 	name, mark, keep := "", "", []string(nil)
 	target := main
 	s, err := Load()
@@ -219,7 +257,7 @@ func HookEnv(cwd string, current []string) (script string, err error) {
 		var c *Container
 		if name, c = s.Match(cwd); name != "" {
 			if name == string(saved["HOMIES_CONTAINER"].Here) && !atStart {
-				return "", nil
+				return move, nil
 			}
 			var env []string
 			env, err = prepare(name)
@@ -279,7 +317,7 @@ func HookEnv(cwd string, current []string) (script string, err error) {
 	} else {
 		out.WriteString("_homies_state=" + quote(state) + "\n")
 	}
-	return out.String() + mark, err
+	return out.String() + mark + move, err // the state must be right before fish sees the new folder
 }
 
 // zsh and bash share this hook. Startup files still run with the main environment, because they expect the

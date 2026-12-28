@@ -17,8 +17,9 @@ cd ~/work/acme
 
 In that folder and below it, your shell uses the logins of `acme` and the prompt starts with `[acme]`. When you go to a folder outside it, such as `~/personal`, you get your own logins back.
 
-- **`cd` and `cd ~` stay in the container.** There, `~` is the container's own home folder. Hidden folders such as `~/.config` are part of it. Go to a normal folder, such as `~/personal`, to leave.
-- **A shell opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder that is linked to another one. In zsh, bash and fish its prompt keeps showing the name.
+- **`cd` and `cd ~` leave the container** and bring you to your real home folder. `cd -` goes back in.
+- **Hidden folders are the container's own.** While you are in it, `cd ~/.config` opens the one of the container.
+- **A shell opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder that is linked to another one. In zsh, bash and fish its prompt keeps showing the name, and homies warns you in such a folder.
 - **Programs stay where they started.** An editor or tmux that you open inside a container keeps its logins when you change folder in another shell.
 - **If homies cannot open a container**, for example because its settings are damaged, the prompt shows `[homies error]` and your main logins are out of reach in that shell.
 - `homies unbind ~/work/acme` removes the link.

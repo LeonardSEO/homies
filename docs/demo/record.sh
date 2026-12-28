@@ -52,7 +52,7 @@ cd /demo && vhs still.tape
 rm still.gif
 tmux kill-server
 
-cd "$HOME" && mkdir -p work/acme work/globex personal
+cd "$HOME" && mkdir -p work/acme work/globex
 homies bind acme work/acme && homies bind globex work/globex
 echo 'eval "$(/usr/local/bin/homies hook bash)"' >>.bashrc
 cd /demo && vhs switch.tape

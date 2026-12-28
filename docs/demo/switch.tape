@@ -29,7 +29,7 @@ Sleep 600ms
 Type "gh api user --jq .login"
 Enter
 Sleep 900ms
-Type "cd ~/personal"
+Type "cd ~"
 Enter
 Sleep 600ms
 Type "gh api user --jq .login"
