@@ -45,10 +45,12 @@ Windows: `run` and `enter` refuse to start, because the separate logon session i
 
 ## Known limits on every system
 
-homies cannot stop these. Each was reproduced on macOS unless noted.
+homies does not stop these. They were reproduced on macOS unless noted.
 
-- **Startup files that start another program.** `exec zsh`, `exec fish` or tmux in `.zshrc` runs before the container is restored, so it has the main logins. After `homies enter`, `echo $HOME` must end in the name of the container followed by `/home`.
+- **Startup files that start another program.** `exec zsh` or `exec sh` in `.zshrc` runs before the container is restored, so it has the main logins. The same is expected of `exec fish` and tmux. After `homies enter`, `echo $HOME` must end in the name of the container followed by `/home`.
 - **Aliases, functions and prompt hooks with a token** in the main startup files also work in a container. Only exported variables are removed, and only once at the start.
+- **Variables that point a tool to a shared folder**, such as `GH_CONFIG_DIR=~/dotfiles/gh` or `NPM_CONFIG_USERCONFIG`, `NETRC` and `PIP_CONFIG_FILE`. Main and all containers then use one login.
+- **Variables with a login under an unusual name.** The filter goes by name and by form, and cannot be complete. `BW_SESSION` and `OP_SESSION_*` still pass.
 - **Logins inside a shared folder**, such as a project's `.npmrc`, `.env` or a token in `.git/config`, are shared too. homies warns about the most common files, not about `.env`.
 - **`env -i`, a removed `HOME` and `/usr/bin/ssh` by its full path** lead back to the main home.
 - **tmux and other servers that are already running** keep the environment they were started with (not tested).

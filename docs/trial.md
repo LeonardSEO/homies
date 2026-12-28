@@ -15,7 +15,13 @@ You do the logins. Everything else can be checked with the commands below. Nothi
    git config --global user.email
    ```
 
-2. Look for startup files that defeat a container:
+2. Check that no variable moves a tool's settings to a shared folder such as `~/dotfiles`. Main and both clients would share one login there.
+
+   ```sh
+   env | grep -E '^(GH_CONFIG_DIR|DOCKER_CONFIG|NPM_CONFIG_USERCONFIG|NETRC|PIP_CONFIG_FILE|[A-Z_]*CONFIG[A-Z_]*)=' | cut -d= -f1,2
+   ```
+
+3. Look for startup files that defeat a container:
 
    ```sh
    grep -nE '(^|[ ;&])(exec|tmux|zellij|screen) |alias .*(TOKEN|KEY)=|op plugin' ~/.zshenv ~/.zprofile ~/.zshrc ~/.bash_profile ~/.bashrc
@@ -23,9 +29,10 @@ You do the logins. Everything else can be checked with the commands below. Nothi
 
    `exec 2>file` is fine. If a startup file starts another shell or tmux, that program runs with your main logins, also inside a container. An alias that sets a token does the same. Turn those lines off for the trial.
 
-3. Install homies and create two containers. Remove containers made by an older build first, because startup files are only written once.
+4. Install homies and create two containers. Remove containers made by an older build first, because startup files are only written once.
 
    ```sh
+   go build -o ~/.local/bin/homies .   # in this repository. Do not move the file later, containers remember its place
    homies new client-a --color blue
    homies new client-b --color orange
    ```
@@ -61,12 +68,15 @@ Leave one terminal open in `client-a`, one in `client-b` and one main terminal. 
 Then, from the main terminal:
 
 ```sh
+homies run client-a -- ssh -T git@github.com   # compare the host key with GitHub's page, accept it, and see the name of A
+homies run client-b -- ssh -T git@github.com   # the same, with the name of B
 homies run client-a -- git ls-remote git@github.com:<private repo of A>   # lists branches
-homies run client-b -- git ls-remote git@github.com:<private repo of A>   # must fail
+homies run client-b -- git ls-remote git@github.com:<private repo of A>   # must say "Repository not found"
 homies stop client-a
 homies run client-a -- gh api user --jq .login                            # still A
 ```
 
+- `Host key verification failed` proves nothing about the login. Accept the host key first and try again.
 - If homies warns about a login in a project or parent folder, the tool may use that login instead of the container's.
 - When folders open containers by themselves: `homies bind client-a <project>`, open a new terminal, `cd <project>` and run `npx supabase orgs list`. It must show A.
 - Let the Mac sleep, wake it and repeat the table. Do the same after a restart. No password window may appear.
