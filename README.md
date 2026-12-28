@@ -58,7 +58,7 @@ This needs one line in the startup file of your shell. Use the full path that `c
 Then open a new terminal. The prompt now starts with `[acme]` in that folder. Two things to know:
 
 - **A plain `cd` or `cd ~` does not leave the container**, because `~` is the container's own home folder there.
-- **A shell that you opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder of another client. Its prompt keeps showing `[acme]`.
+- **A shell that you opened with `homies enter` does not switch.** It stays in its container until you type `exit`, also in a folder of another client. In zsh, bash and fish its prompt keeps showing `[acme]`.
 
 [More about switching](docs/usage.md#switch-by-directory), also for scripts and coding agents.
 
