@@ -1,0 +1,31 @@
+name: spike
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sw_vers -productVersion && spike/macos/run.sh
+  windows-credentials:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go run ./spike/windows
+  windows-files:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i -g wrangler vercel supabase --no-audit --no-fund
+      - run: ./spike/windows/files.ps1
+        shell: pwsh
