@@ -27,7 +27,7 @@ const usage = `homies: Firefox containers, but for your terminal.
   homies ls                          list containers
   homies bind <name> [folder]        open this container in a folder
   homies unbind [folder]             remove that link
-  homies hook <zsh|bash|fish>        switch by folder: eval "$(homies hook zsh)" in .zshenv
+  homies hook <zsh|bash|fish>        switch by folder, put this in .zshenv: eval "$(/full/path/to/homies hook zsh)"
   homies share <name> <path>         share an extra path from your home folder
   homies rm <name>                   delete a container and its logins
 `

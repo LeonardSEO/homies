@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -20,6 +21,8 @@ var colorCodes = map[string]int{"blue": 4, "green": 2, "orange": 208, "red": 1, 
 // harmless lists what stays when homies itself is gone and only the shell can hide the main logins.
 var harmless = []string{"PATH", "HOME", "PWD", "OLDPWD", "SHLVL", "SHELL", "SHELLOPTS", "BASHOPTS", "USER", "LOGNAME", "TERM", "TERM_PROGRAM*",
 	"COLORTERM", "LANG", "LC_*", "TMPDIR", "TZ", "EDITOR", "VISUAL", "PS1", "PROMPT", "PROMPT_COMMAND", "FPATH", "_"}
+
+var errNoWindowsHook = errors.New("homies hook does not support Windows and PowerShell yet, use: homies enter <name>")
 
 // failedHome stays empty, so no login ends up in it either.
 func failedHome() string { return filepath.Join(Root(), failedName, "empty") }
@@ -50,9 +53,12 @@ func HookScript(shell string) (string, error) {
 		script, file, quote = fishHook, filepath.Join(".config", "fish", "config.fish"), quoteFish
 		allowed = strings.ReplaceAll(allowed, "*", ".*")
 	case "pwsh", "powershell":
-		return "", errors.New("homies hook does not support Windows and PowerShell yet, use: homies enter <name>")
+		return "", errNoWindowsHook
 	default:
 		return "", fmt.Errorf("unknown shell %q, use zsh, bash or fish", shell)
+	}
+	if runtime.GOOS == "windows" {
+		return "", errNoWindowsHook
 	}
 	if os.Getenv("HOMIES_CONTAINER") != "" {
 		return "", nil // a shell that starts inside a container stays there
@@ -322,6 +328,7 @@ _homies_ready() {
 }
 _homies_ready
 _homies_started=
+# shortcut: a DEBUG trap in the user's own startup files replaces this one. Then only the prompt switches, not "zsh -c".
 trap '[[ "$ZSH_EVAL_CONTEXT" == file* ]] || { trap - DEBUG; _homies_check; }' DEBUG`}
 
 // bash has no event for a new folder, so cd, pushd and popd get a wrapper. An interactive bash also
@@ -359,20 +366,51 @@ _homies_ready() {
   done
   _homies_arm
 }
-_homies_trap() {
-  local _homies_old="$1" _homies_t=
-  eval "set -- $_homies_old"
-  _homies_old=${3-}
+_homies_functrace=
+[[ $- != *T* ]] || _homies_functrace=1
+_homies_old="$(trap -p DEBUG)"
+if [[ -n "$_homies_old" ]]; then
+  _homies_old=${_homies_old#trap -- }
+  eval "_homies_old=${_homies_old% DEBUG}"
+fi
+# While startup files run, a DEBUG trap of the user is kept for later. It would replace the one below.
+trap() {
+  if [[ $# -lt 2 || " $* " != *" DEBUG "* ]]; then
+    builtin trap "$@"
+    return
+  fi
+  if [[ "$1" == -p ]]; then
+    [[ -z "$_homies_old" ]] || printf 'trap -- %q DEBUG\n' "$_homies_old"
+    return 0
+  fi
+  [[ "$1" != -- ]] || shift
+  local _homies_t="$1" _homies_s
+  shift
+  for _homies_s in "$@"; do
+    if [[ "$_homies_s" != DEBUG ]]; then
+      builtin trap -- "$_homies_t" "$_homies_s"
+    elif [[ "$_homies_t" == - ]]; then
+      _homies_old=
+    else
+      _homies_old=$_homies_t
+    fi
+  done
+}
+# This sets _homies_after, because a trap that is changed inside a function comes back when it returns.
+_homies_traps() {
+  local _homies_t=
+  unset -f trap
   [[ $- != *i* ]] || _homies_t='_homies_check "$_"'
   [[ -z "$_homies_old" ]] || _homies_t="${_homies_t:+$_homies_t$'\n'}$_homies_old"
   _homies_after="trap - DEBUG"
   [[ -z "$_homies_t" ]] || _homies_after="trap -- $(printf %q "$_homies_t") DEBUG"
-  [[ $- == *T* ]] || _homies_after+="; set +T"
+  [[ -n "$_homies_functrace" ]] || _homies_after+="; set +T"
 }
-_homies_trap "$(trap -p DEBUG)"
 _homies_arm
-# With -T the trap also reaches a first command between ( ). Startup files are the only sources other than $0.
-trap '[[ ${#BASH_SOURCE[@]} -gt 0 && "${BASH_SOURCE[${#BASH_SOURCE[@]}-1]}" != "$0" ]] || { eval "$_homies_after"; _homies_check; }' DEBUG
+# Startup files are the only sources other than $0. bash can find $0 in PATH, then only the end is the same.
+_homies_starting='[[ ${#BASH_SOURCE[@]} -gt 0 && "${BASH_SOURCE[${#BASH_SOURCE[@]}-1]}" != "$0" && ( -n "${BASH_EXECUTION_STRING-}" || "${BASH_SOURCE[${#BASH_SOURCE[@]}-1]}" != */"$0" ) ]]'
+builtin trap "$_homies_starting"' || { _homies_traps; eval "$_homies_after"; _homies_check; }' DEBUG
+# With -T the trap also reaches a first command between ( ).
 set -T`}
 
 // fish has no moment between the last startup file and the command of "fish -c", so it switches at once.

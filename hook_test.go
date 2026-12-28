@@ -35,6 +35,9 @@ func hookShells(t *testing.T, f func(t *testing.T, h *hooked)) {
 			mustRun(t, os.Environ(), homiesBin, "bind", "a", h.a)
 			mustRun(t, os.Environ(), homiesBin, "bind", "b", h.b)
 			t.Cleanup(func() { StopVault(HomeDir("a")); StopVault(HomeDir("b")) })
+			for _, home := range []string{real, HomeDir("a"), HomeDir("b")} {
+				mkdir(t, join(home, ".cache/fish/generated_completions")) // or fish fills it in the background
+			}
 			h.rc("")
 			h.env = []string{"HOME=" + real, "PATH=" + hookPath, "HOMIES_REAL_HOME=" + real, "HOMIES_ROOT=" + Root(), "TERM=xterm-256color",
 				"TMPDIR=" + join(real, "tmp"), "BASH_ENV=" + join(real, ".bash_env"), "SHELL=" + path,
@@ -254,6 +257,12 @@ func TestHookNonInteractive(t *testing.T) {
 		write(t, join(h.real, "script"), "env\n")
 		h.has(h.in(h.a, h.env, "", h.path, join(h.real, "script")), "HOME="+HomeDir("a")+"\n")
 		h.has(h.in(h.a, h.env, "env\n", h.path), "HOME="+HomeDir("a")+"\n")
+		write(t, join(h.a, "local"), "env\n")
+		h.has(h.in(h.a, h.env, "", h.path, "./local"), "HOME="+HomeDir("a")+"\n")
+		if h.sh == "bash" { // it also looks for a script in PATH, and $0 is then not the full path
+			env := append(slices.Clone(h.env), "PATH="+h.real+":"+hookPath)
+			h.has(h.in(h.a, env, "", h.path, "script"), "HOME="+HomeDir("a")+"\n")
+		}
 		if h.sh != "fish" {
 			out := h.c(h.out, "f() { cd '"+h.a+"'; env; }; (cd '"+h.b+"' && env); (f); echo c=$HOME=")
 			h.has(out, "HOME="+HomeDir("a")+"\n", "HOME="+HomeDir("b")+"\n", "c="+h.real+"=")
@@ -405,6 +414,27 @@ func TestHookKeepsUserHooks(t *testing.T) {
 			h.has(h.interactive(h.out, "z '"+h.a+"' && echo c=$HOMIES_CONTAINER=", "mkdir -p q; echo last=$_="), "c=a=", "last=q=")
 			write(t, join(h.real, ".bashrc"), "trap 'echo MYTRAP' DEBUG\n"+read(t, join(h.real, ".bashrc")))
 			h.has(h.interactive(h.a, "echo c=$HOMIES_CONTAINER="), "c=a=", "MYTRAP")
+		}
+	})
+}
+
+// A trap that the user sets after the hook replaces the one that opens the container.
+func TestHookUserTrap(t *testing.T) {
+	hookShells(t, func(t *testing.T, h *hooked) {
+		if h.sh != "bash" {
+			t.Skip("bash only")
+		}
+		for name, trap := range map[string]string{"plain": "trap 'echo MYTRAP' DEBUG", "more": "trap -- 'echo MYTRAP' USR1 DEBUG",
+			"chained": "eval \"set -- $(trap -p DEBUG)\"; trap \"${3-}\"$'\\necho MYTRAP' DEBUG"} {
+			h.rc(trap + "\nexport RC_TOKEN=fromrc\n")
+			for _, flag := range []string{"-c", "-lc", "-ic"} {
+				out := h.in(h.a, h.env, "", h.path, flag, "env; cd '"+h.b+"' && env; trap -p")
+				h.has(out, "HOME="+HomeDir("a")+"\n", "HOME="+HomeDir("b")+"\n", "MYTRAP")
+				h.hasNot(out, "_TOKEN=", "homies_after")
+				if t.Failed() {
+					t.Fatal(name, flag)
+				}
+			}
 		}
 	})
 }
