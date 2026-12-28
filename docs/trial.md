@@ -15,21 +15,15 @@ You do the logins. Everything else can be checked with the commands below. Nothi
    git config --global user.email
    ```
 
-2. Check that no variable moves a tool's settings to a shared folder such as `~/dotfiles`. Main and both clients would share one login there.
-
-   ```sh
-   env | grep -E '^(GH_CONFIG_DIR|DOCKER_CONFIG|NPM_CONFIG_USERCONFIG|NETRC|PIP_CONFIG_FILE|[A-Z_]*CONFIG[A-Z_]*)=' | cut -d= -f1,2
-   ```
-
-3. Look for startup files that defeat a container:
+2. Look for startup files that defeat a container:
 
    ```sh
    grep -nE '(^|[ ;&])(exec|tmux|zellij|screen) |alias .*(TOKEN|KEY)=|op plugin' ~/.zshenv ~/.zprofile ~/.zshrc ~/.bash_profile ~/.bashrc
    ```
 
-   `exec 2>file` is fine. If a startup file starts another shell or tmux, that program runs with your main logins, also inside a container. An alias that sets a token does the same. Turn those lines off for the trial.
+   `exec 2>file` is fine. If a startup file starts another shell or tmux, that program can run with your main logins, also inside a container, unless the shell loads `homies hook`. An alias that sets a token does the same. Turn those lines off for the trial.
 
-4. Install homies and create two containers. Remove containers made by an older build first, because startup files are only written once.
+3. Install homies and create two containers.
 
    ```sh
    go build -o ~/.local/bin/homies .   # in this repository. Do not move the file later, containers remember its place

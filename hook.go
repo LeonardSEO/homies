@@ -33,7 +33,7 @@ func buildFailedHome() error {
 		return err
 	}
 	for _, tool := range sshTools { // ssh ignores HOME
-		if err := installWrapper(filepath.Join(bin, tool)); err != nil {
+		if err := installWrapper(filepath.Join(bin, tool), "ssh-tool "+tool); err != nil {
 			return err
 		}
 	}
@@ -60,8 +60,8 @@ func HookScript(shell string) (string, error) {
 	if runtime.GOOS == "windows" {
 		return "", errNoWindowsHook
 	}
-	if os.Getenv("HOMIES_CONTAINER") != "" {
-		return "", nil // a shell that starts inside a container stays there
+	if name := os.Getenv("HOMIES_CONTAINER"); name != "" {
+		return stayInside(shell, name), nil
 	}
 	realHome, err := RealHome()
 	if err != nil {
@@ -75,6 +75,30 @@ func HookScript(shell string) (string, error) {
 	script = strings.NewReplacer(parts...).Replace(script)
 	return strings.NewReplacer("@BIN@", quote(homiesBin), "@CONFIG@", quote(configPath()), "@ALLOWED@", allowed, "@MESSAGE@", quote(message),
 		"@HOME@", quote(failedHome()), "@PATH@", quote(binDir(HomeDir(failedName))), "@FAILED@", failedName).Replace(script), nil
+}
+
+// stayInside is the hook for a shell that starts inside a container. It does nothing, unless a startup
+// file replaced the shell halfway ("exec fish") and the new one still has the real home.
+func stayInside(shell, name string) string {
+	if !validName.MatchString(name) {
+		return ""
+	}
+	home := HomeDir(name)
+	if shell == "fish" {
+		return `if not set -q _homies_stub; and test "$HOME" != ` + quoteFish(home) + `
+    source ` + quoteFish(shellCode(home, "config.fish")) + `; or exit 78
+end
+`
+	}
+	load := ". " + quoteSh(shellCode(home, ".bashrc")) + "\n  return 0"
+	if shell == "zsh" { // zsh reads the other startup files from the new HOME by itself
+		load = `_homies_env="$(` + quoteSh(homiesBin) + ` reapply sh)" && eval "$_homies_env" && [[ "$HOME" == ` + quoteSh(home) + ` ]] || exit 78
+  unset _homies_env`
+	}
+	return `if [[ -z "${_homies_stub-}" && "$HOME" != ` + quoteSh(home) + ` ]]; then
+  ` + load + `
+fi
+`
 }
 
 // change is one variable that homies changed. A nil value means that it was not set.

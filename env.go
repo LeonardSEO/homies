@@ -14,8 +14,9 @@ var (
 	homiesBin, _ = os.Executable()
 
 	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "JWT", "BEARER", "COOKIE", "AUTHORIZATION", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
-	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|_PWD$|^(GIT_)?ASKPASS$|^GIT_CONFIG_(GLOBAL|SYSTEM|COUNT|PARAMETERS|KEY_|VALUE_)`)
+	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|_PWD$|^(BW|OP)_SESSION|^(GIT_)?ASKPASS$|^GIT_CONFIG_(GLOBAL|SYSTEM|COUNT|PARAMETERS|KEY_|VALUE_)`)
 	xdgHome     = regexp.MustCompile(`^XDG_(CONFIG|DATA|STATE|CACHE)_HOME$`)
+	configName  = regexp.MustCompile(`CONFIG|NETRC|_CONF(_|$)|RC$`)
 	loginInURL  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
 	javaHome    = regexp.MustCompile(`\s*"-Duser\.home=[^"]*"`) // as written by homies
 	foldCase    = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
@@ -141,6 +142,12 @@ func ContainerEnv(base []string, realHome, name string, c *Container) (env, drop
 			continue
 		}
 		if _, own := under(home, v); xdgHome.MatchString(k) && !own { // every container would find the same logins there
+			dropped = append(dropped, k)
+			continue
+		}
+		// Settings can hold a login, also in a visible folder such as ~/dotfiles.
+		if up := strings.ToUpper(k); configName.MatchString(up) && !strings.HasPrefix(up, "PKG_CONFIG") &&
+			len(homePaths(realHome, strings.ReplaceAll(v, home, ""))) > 0 {
 			dropped = append(dropped, k)
 			continue
 		}

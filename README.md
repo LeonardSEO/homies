@@ -44,38 +44,39 @@ Other commands:
 | `homies stop acme` | lock the container's secret store until the next start |
 | `homies rm acme` | delete the container and its logins, after you type its name |
 
-<!-- hook -->
 ## Switch by directory
 
-You can let a folder open its container. Add one line to the startup file of your shell:
+You can let a folder open its container. Add one line to the startup file of your shell. Use the full path that `command -v homies` prints, because these files can run before `homies` is in your `PATH`:
 
-```sh
-eval "$(homies hook zsh)"     # zsh
-eval "$(homies hook bash)"    # bash
-homies hook fish | source     # fish
-```
+| Shell | File | Line |
+|---|---|---|
+| zsh | `~/.zshenv` | `eval "$(/full/path/to/homies hook zsh)"` |
+| bash | top of `~/.bashrc` | `eval "$(/full/path/to/homies hook bash)"` |
+| fish | last line of `~/.config/fish/config.fish` | `/full/path/to/homies hook fish \| source` |
 
-Then link a folder:
+For bash, `~/.bash_profile` must also load `~/.bashrc`. Add `export BASH_ENV="$HOME/.bashrc"` there if scripts and coding agents should switch too.
+
+Open a new terminal and link a folder:
 
 ```sh
 homies bind acme ~/work/acme
+cd ~/work/acme
 ```
 
-When you `cd` into that folder or anything below it, your shell uses the logins of `acme`. When you leave, it goes back to your own. `homies unbind ~/work/acme` removes the link.
-<!-- /hook -->
+In that folder and below it, your shell uses the logins of `acme` and the prompt starts with `[acme]`. When you leave, it goes back to your own. `homies unbind ~/work/acme` removes the link.
 
-<!-- browser -->
+If homies cannot open a container, for example because its settings are damaged, the prompt shows `[homies error]` and your main logins are out of reach in that shell. A program you start inside a container, such as an editor or tmux, stays in it. If you uninstall homies, remove the line as well.
+
 ## Open login pages in the matching Firefox container
 
-Many tools open a browser to log in, and that browser may be signed in as someone else. If you use Firefox containers, homies can open those pages in the Firefox container with the same name:
+Many tools open a browser to log in, and that browser may be signed in as someone else. homies can send those pages to the Firefox container with the same name. Install the extension [Open external links in a container](https://addons.mozilla.org/firefox/addon/open-url-in-container/), then:
 
 ```sh
 homies browser acme firefox    # turn it on
 homies browser acme default    # turn it off again
 ```
 
-This is off by default.
-<!-- /browser -->
+This is off by default, and the final step inside Firefox has not been tested yet. Firefox may ask for confirmation. Tools that start the browser in an unusual way still open your default browser, so check the account name before you approve a login.
 
 ## Works with CLIs we've never heard of
 
@@ -119,6 +120,7 @@ For `git-credential-osxkeychain`, a login saved in one container was absent in a
 - **npm, Yarn and Cargo also search parent folders.** From a project in your home folder they can reach a login in your real home folder. For npm this happens only when your home folder itself is a Node project. homies warns you when it sees such a file.
 - **Some programs ignore `HOME`.** Programs installed with Snap do, and so do signed macOS apps that use the data protection keychain. They are not separated.
 - **macOS may ask for the password of the `homies` keychain.** [docs/tested.md](docs/tested.md#known-limits-on-macos) explains how to find it.
+- **Playwright downloads its browsers again** for each container, because the shared folder can also hold a browser profile with logins.
 - **Existing logins are not copied.** You log in once per container.
 
 ## What homies is not

@@ -44,6 +44,13 @@ func BuildHome(realHome, home string, c *Container) error {
 			return err
 		}
 	}
+	if runtime.GOOS != "windows" {
+		for name, content := range shellFiles(realHome, home) {
+			if err := replaceIfChanged(shellCode(home, name), content); err != nil {
+				return err
+			}
+		}
+	}
 	files := generatedFiles(realHome, home)
 	for _, rel := range c.Shared {
 		if err := share(realHome, home, rel, files, true); err != nil {
@@ -279,8 +286,12 @@ func generatedFiles(realHome, home string) map[string]string {
 		files[".npmrc"] = npmrc
 	}
 	if runtime.GOOS != "windows" {
-		for name, content := range shellFiles(realHome, home) {
-			files[filepath.FromSlash(name)] = content
+		for name := range shellFiles(realHome, home) {
+			load, quote := ". ", quoteSh
+			if filepath.Ext(name) == ".fish" {
+				load, quote = "source ", quoteFish
+			}
+			files[name] = "# Created by homies. Loads your own startup file. You can add lines for this container below.\n" + load + quote(shellCode(home, name)) + "\n"
 		}
 	}
 	return files

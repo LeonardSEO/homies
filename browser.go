@@ -107,7 +107,7 @@ func openFirefox(link, realHome, home string) error {
 		return err
 	}
 	cmd := exec.Command(path, args...) // its output is dropped, because it may repeat the link
-	cmd.Env = mainEnv(realHome)
+	cmd.Env = firefoxEnv(realHome)
 	if runtime.GOOS == "darwin" {
 		return cmd.Run()
 	}
@@ -126,8 +126,8 @@ func openFirefox(link, realHome, home string) error {
 	}
 }
 
-// mainEnv is the environment without the container: another HOME would start another Firefox profile.
-func mainEnv(realHome string) []string {
+// firefoxEnv is the environment without the container: another HOME would start another Firefox profile.
+func firefoxEnv(realHome string) []string {
 	env := []string{"HOME=" + realHome}
 	for _, kv := range os.Environ() {
 		k, v, _ := strings.Cut(kv, "=")

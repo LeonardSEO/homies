@@ -43,7 +43,7 @@ func TestEnvDrops(t *testing.T) {
 	real := sandbox(t)
 	sep := string(os.PathListSeparator)
 	in := map[string]string{
-		"GH_TOKEN": "x", "NPM_TOKEN": "x", "AWS_SECRET_ACCESS_KEY": "x", "OPENAI_API_KEY": "x", "PGPASSWORD": "x", "SUPABASE_SERVICE_ROLE_KEY": "x", "GITHUB_PAT": "x", "OPENAI_KEY": "x", "REDIS_AUTH": "x", "DB_PASS": "x",
+		"GH_TOKEN": "x", "NPM_TOKEN": "x", "AWS_SECRET_ACCESS_KEY": "x", "OPENAI_API_KEY": "x", "PGPASSWORD": "x", "SUPABASE_SERVICE_ROLE_KEY": "x", "GITHUB_PAT": "x", "BW_SESSION": "x", "OP_SESSION_acme": "x", "OPENAI_KEY": "x", "REDIS_AUTH": "x", "DB_PASS": "x",
 		"GIT_CONFIG_VALUE_0": "x", "GIT_CONFIG_COUNT": "1", "SSH_AUTH_SOCK": "/tmp/s",
 		"DATABASE_URL": "postgres://u:pw@db.test/x", "KUBECONFIG": join(real, ".kube/config"), "XDG_CONFIG_HOME": join(real, ".config"),
 		"CODEX_HOME": join(real, ".codex"),

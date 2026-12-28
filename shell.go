@@ -8,6 +8,12 @@ import (
 	"strings"
 )
 
+// shellCode is where homies keeps the startup code. It is refreshed at every start, unlike the
+// small files that load it, because those also belong to the user of the container.
+func shellCode(home, name string) string {
+	return filepath.Join(home, ".homies", "shell", strings.TrimPrefix(filepath.Base(name), "."))
+}
+
 const shellNote = "# Created by homies. Loads your own startup file, then restores the container.\n"
 
 func quoteSh(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
@@ -22,11 +28,15 @@ func shellFiles(realHome, home string) map[string]string {
 	real := func(rel string) string { return quoteSh(filepath.Join(realHome, rel)) }
 	const reapply = `_homies_env="$("${HOMIES_BIN:-homies}" reapply sh)"`
 	// The second call must find nothing left to do: a read-only variable, for example, cannot be put back.
-	restore := "HOME=" + quoteSh(home) + "\n" + reapply + ` && eval "$_homies_env"
-` + reapply + ` && [ -z "$_homies_env" ] || { echo "homies: cannot restore the container environment" >&2; exit 78; }
-unset _homies_env
+	// History can hold tokens and names of other clients.
+	history := `case "${HISTFILE-}" in ` + quoteSh(realHome) + `/*) HISTFILE="$HOME"${HISTFILE#` + quoteSh(realHome) + `}; [ -d "${HISTFILE%/*}" ] || mkdir -p "${HISTFILE%/*}" ;; esac
 `
-	enter := shellNote + "HOME=" + quoteSh(realHome) + "\n"
+	restore := "HOME=" + quoteSh(home) + "\n" + history + reapply + ` && eval "$_homies_env"
+` + reapply + ` && [ -z "$_homies_env" ] || { echo "homies: cannot restore the container environment" >&2; exit 78; }
+unset _homies_env _homies_stub
+`
+	// _homies_stub tells the hook in the user's own files that this shell gets restored.
+	enter := shellNote + "_homies_stub=1\nHOME=" + quoteSh(realHome) + "\n"
 	source := func(path string) string { return "if [ -r " + path + " ]; then . " + path + "; fi\n" }
 	// Ctrl-C or an error must not leave a shell with the real home. Bash can only stop, zsh can still restore.
 	bash := func(load string) string {
@@ -52,6 +62,7 @@ function _homies_unfinished --on-event fish_prompt --on-signal INT
     echo "homies: cannot restore the container environment" >&2
     exit 78
 end
+set -g _homies_stub 1
 set -gx HOME ` + quoteFish(realHome) + `
 set -a fish_function_path ` + fish + `/functions
 set -a fish_complete_path ` + fish + `/completions
@@ -66,6 +77,7 @@ set -l homies_env ($HOMIES_BIN reapply fish)
 or _homies_unfinished
 printf '%s\n' $homies_env | source
 functions -e _homies_unfinished
+set -e _homies_stub
 `
 	return files
 }
