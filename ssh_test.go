@@ -53,6 +53,35 @@ func TestSSHIsolated(t *testing.T) {
 	}
 }
 
+// When homies is moved or upgraded, ssh must stop instead of falling through to the main terminal's ssh.
+func TestSSHWithoutHomies(t *testing.T) {
+	real := sandbox(t)
+	home := build(t, real, &Container{})
+	old := homiesBin
+	defer func() { homiesBin = old }()
+	homiesBin = filepath.Join(t.TempDir(), "it's homies.exe")
+	if err := copyFile(old, homiesBin); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetupSSH(home); err != nil {
+		t.Fatal(err)
+	}
+	env, _ := ContainerEnv(os.Environ(), real, "a", &Container{})
+	argv := []string{"sh", "-c", "ssh -G github.com"}
+	if runtime.GOOS == "windows" {
+		argv = []string{"cmd", "/d", "/c", "ssh -G github.com"}
+	}
+	if out := mustRun(t, env, argv[0], argv[1:]...); !strings.Contains(out, "identityagent none") {
+		t.Fatalf("the wrapper does not work: %s", out)
+	}
+	if err := os.Remove(homiesBin); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := run(t, env, "", argv[0], argv[1:]...); strings.Contains(out, "identityfile") && !strings.Contains(out, "identityagent none") {
+		t.Fatalf("fell through to the ssh of the main terminal:\n%s", out)
+	}
+}
+
 func TestSSHKey(t *testing.T) {
 	containers(t, "a", "b")
 	key := mustRun(t, os.Environ(), homiesBin, "ssh-key", "a")

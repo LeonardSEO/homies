@@ -59,9 +59,9 @@ func TestRunGrandchild(t *testing.T) {
 	containers(t, "a")
 	argv := []string{"sh", "-c", `sh -c 'sh -c "echo \$HOME"'`}
 	if runtime.GOOS == "windows" {
-		argv = []string{"cmd", "/d", "/c", "cmd", "/d", "/c", "cmd", "/d", "/c", "echo", "%USERPROFILE%"}
+		argv = []string{"cmd", "/d", "/c", "cmd", "/d", "/c", "cmd", "/d", "/c", "set", "USERPROFILE"} // echo would be filled in by the first cmd
 	}
-	if got := mustRun(t, os.Environ(), homiesBin, append([]string{"run", "a"}, argv...)...); got != HomeDir("a") {
+	if got := mustRun(t, os.Environ(), homiesBin, append([]string{"run", "a"}, argv...)...); strings.TrimPrefix(got, "USERPROFILE=") != HomeDir("a") {
 		t.Fatalf("home = %q", got)
 	}
 }

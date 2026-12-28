@@ -54,14 +54,17 @@ Host *
 	return nil
 }
 
-// installWrapper makes dst start homies, which then acts as the tool dst is named after.
+// installWrapper makes dst start homies as the given tool.
 func installWrapper(dst string) error {
 	tmp := fmt.Sprintf("%s.%d", dst, os.Getpid())
 	if runtime.GOOS != "windows" {
-		if target, err := os.Readlink(dst); err == nil && target == homiesBin {
+		// Not a link: a shell skips a broken link and would find the ssh of the main terminal.
+		script := "#!/bin/sh\nexec " + quoteSh(homiesBin) + " ssh-tool " + filepath.Base(dst) + " \"$@\"\n"
+		if have, err := os.ReadFile(dst); err == nil && string(have) == script {
 			return nil
 		}
-		if err := os.Symlink(homiesBin, tmp); err != nil {
+		defer os.Remove(tmp)
+		if err := os.WriteFile(tmp, []byte(script), 0o700); err != nil {
 			return err
 		}
 		return os.Rename(tmp, dst)

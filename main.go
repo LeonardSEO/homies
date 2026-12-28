@@ -60,6 +60,9 @@ func command(args []string, in io.Reader, out io.Writer) error {
 		}
 		return err
 	}
+	if cmd == "ssh-tool" && len(args) >= 1 && sshTool(args[0]) != "" {
+		return runSSHTool(sshTool(args[0]), args[1:])
+	}
 	if cmd == "enter" && len(args) == 1 {
 		return Enter(args[0])
 	}
