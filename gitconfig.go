@@ -15,7 +15,8 @@ import (
 )
 
 var (
-	urlUser = regexp.MustCompile(`(?i)https?://[^/\s]*@`)
+	urlUser    = regexp.MustCompile(`(?i)https?://[^/\s]*@`)
+	assignment = regexp.MustCompile(`\b[A-Z][A-Z0-9_]*=`) // in a shell command
 	// Git settings that name a file without a login, so an absolute path into the real home is fine.
 	gitPathKeys = []string{"core.excludesfile", "core.attributesfile", "core.hookspath", "commit.template"}
 )
@@ -33,8 +34,9 @@ func gitQuote(s string) string {
 
 func hasGitLogin(key, value, realHome string, c *Container) bool {
 	name := key[strings.LastIndex(key, ".")+1:]
-	if hasSecretName(strings.ToUpper(name)) || name == "extraheader" || name == "smtppass" ||
+	if hasSecretName(strings.ReplaceAll(strings.ToUpper(name), "-", "_")) || name == "extraheader" || name == "smtppass" ||
 		urlUser.MatchString(key) || urlUser.MatchString(value) || loginInURL.MatchString(key) || loginInURL.MatchString(value) ||
+		slices.ContainsFunc(assignment.FindAllString(value, -1), func(s string) bool { return hasSecretName(strings.TrimSuffix(s, "=")) }) ||
 		strings.Contains(strings.ToLower(value), "password=") {
 		return true
 	}

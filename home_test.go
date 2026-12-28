@@ -261,6 +261,10 @@ func TestGitConfigFiltered(t *testing.T) {
 [alias]
 	say = "!echo \"a\\\\b\" ; true"
 	flag
+	pr = "!GH_TOKEN=leak11 gh pr"
+	log1 = "!LESS=R git log"
+[gitlab]
+	private-pat = leak12
 [include]
 	path = .gitconfig.local
 [includeIf "gitdir:~/Work/"]
@@ -276,7 +280,7 @@ func TestGitConfigFiltered(t *testing.T) {
 	mainEnv := append(slices.Clone(env), "HOME="+real, "USERPROFILE="+real)
 	for key, want := range map[string]string{
 		"user.name": "Main", "init.defaultBranch": "trunk", "url.ssh://git@github.com/.insteadOf": "gh:",
-		"credential.helper": "cache", "core.excludesFile": slash + "/.ignore",
+		"credential.helper": "cache", "alias.log1": "!LESS=R git log", "core.excludesFile": slash + "/.ignore",
 		"alias.say": mustRun(t, mainEnv, "git", "config", "--file", join(real, ".gitconfig"), "alias.say"),
 	} {
 		if got := mustRun(t, env, "git", "config", "--global", "--includes", "--get-all", key); got != want {
