@@ -13,7 +13,7 @@ import (
 var (
 	homiesBin, _ = os.Executable()
 
-	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "JWT", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
+	secretNames = []string{"TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "JWT", "BEARER", "COOKIE", "AUTHORIZATION", "CREDENTIAL", "API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY"}
 	secretParts = regexp.MustCompile(`(^|_)(PAT|AUTH|PASS)(_|$)|(^|_)KEY$|_PWD$|^(GIT_)?ASKPASS$|^GIT_CONFIG_(GLOBAL|SYSTEM|COUNT|PARAMETERS|KEY_|VALUE_)`)
 	xdgHome     = regexp.MustCompile(`^XDG_(CONFIG|DATA|STATE|CACHE)_HOME$`)
 	loginInURL  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)

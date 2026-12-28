@@ -10,7 +10,7 @@ import (
 // the real home, so these files stay in reach whatever HOME says.
 var (
 	parentFiles = []string{".npmrc", ".yarnrc", ".yarnrc.yml", ".cargo/config.toml", ".cargo/config", ".sentryclirc", ".git/config"}
-	parentLogin = regexp.MustCompile(`(?im)^[^#;\n]*(_auth|_authToken|_password|npmAuthToken|npmAuthIdent|\btoken)\b["']?\s*[=: ]\s*["']?[^\s"'$]|` + loginInURL.String())
+	parentLogin = regexp.MustCompile(`(?im)^[^#;\n]*(_auth|_authToken|_password|npmAuthToken|npmAuthIdent|\btoken)\b["']?\s*[=: ]\s*["']?[^\s"'$]|` + loginInURL.String() + `|://[^/\s:@]{20,}@`) // a token can stand in for the user name
 )
 
 // parentLogins returns the files in the real home that hold a login and are in reach from dir.
