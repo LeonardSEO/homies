@@ -148,3 +148,14 @@ func TestCommands(t *testing.T) {
 		t.Fatal("rm removed too little or too much")
 	}
 }
+
+func TestVersion(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "homies.exe")
+	mustRun(t, os.Environ(), "go", "build", "-ldflags", "-X main.version=1.2.3", "-o", bin, ".")
+	if out := mustRun(t, os.Environ(), bin, "--version"); out != "homies 1.2.3" {
+		t.Errorf("release build: %q", out)
+	}
+	if out := mustRun(t, os.Environ(), homiesBin, "--version"); !strings.HasPrefix(out, "homies ") {
+		t.Errorf("local build: %q", out)
+	}
+}
