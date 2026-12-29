@@ -38,6 +38,8 @@ Linux: the test suite passes in Debian trixie and Ubuntu 26.04 (both ARM) with g
 
 Windows: `run` and `enter` refuse to start, because the separate logon session is not built yet.
 
+`homies new` refuses a home path containing a double quote with exit code 78 and a clear error.
+
 ## Known limits on macOS
 
 - When a tool asks for access to the `homies` keychain, macOS wants that keychain's password. Show it in your main terminal with `security find-generic-password -s homies -a ~/.homies/<name>/home -w`.
@@ -56,4 +58,3 @@ homies does not stop these. They were reproduced on macOS unless noted.
 - **Apple preferences** (`defaults`) belong to the user, not to `HOME`.
 - **Item names in the System keychain** are visible in every container. It normally holds Wi-Fi and VPN items, not CLI logins.
 - **Browsers downloaded by Playwright** are not shared, because its MCP server keeps a browser profile in the same folder.
-- A home folder whose path contains a double quote does not work: shells stop with an error.

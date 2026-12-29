@@ -151,6 +151,42 @@ func TestCommands(t *testing.T) {
 	}
 }
 
+func TestNewRefusesHomePathWithDoubleQuote(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not allow a double quote in a path component")
+	}
+	for _, test := range []struct {
+		name       string
+		quotedHome bool
+	}{
+		{name: "real home", quotedHome: true},
+		{name: "HOMIES_ROOT"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			real := sandbox(t)
+			if test.quotedHome {
+				quoted := filepath.Join(filepath.Dir(real), `real"quoted`)
+				mkdir(t, quoted)
+				t.Setenv("HOMIES_REAL_HOME", quoted)
+				t.Setenv("HOMIES_ROOT", "")
+			} else {
+				t.Setenv("HOMIES_ROOT", filepath.Join(real, `root"quoted`))
+			}
+
+			out, err := run(t, os.Environ(), "", homiesBin, "new", "client-a")
+			if code := exitOf(err); code != exitRefused {
+				t.Fatalf("exit %d, output %q; want %d", code, out, exitRefused)
+			}
+			if !strings.Contains(out, "double quote") {
+				t.Fatalf("error does not explain the unsupported path: %q", out)
+			}
+			if exists(HomeDir("client-a")) {
+				t.Fatal("created a home despite refusing the path")
+			}
+		})
+	}
+}
+
 // Two terminals can change the settings at the same moment.
 func TestParallelChanges(t *testing.T) {
 	sandbox(t)
