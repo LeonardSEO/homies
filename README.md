@@ -97,7 +97,7 @@ homies leaves the logins it recognizes out of your settings, and drops variables
 
 On macOS 27.3, the normal terminal and two containers each had their own made-up login in `gh`, `supabase`, `vercel`, `wrangler`, `npm`, `uv`, `pip` and git over HTTPS. Asked at the same moment, each saw only its own account. For git over SSH, a server that knew the key of one container refused the other.
 
-On Linux, the test suite passes in Debian trixie on ARM. The tools above were not tried there. Install `gnome-keyring` and `dbus` to give each container its own keyring. Without them, homies starts none.
+On Linux, the test suite passes in Debian trixie on ARM and in Ubuntu 26.04 on ARM and x86. The tools above were not tried there. Install `gnome-keyring` and `dbus` to give each container its own keyring. Without them, homies starts none.
 
 Versions and details are in [docs/tested.md](docs/tested.md).
 

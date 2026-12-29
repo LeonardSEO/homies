@@ -34,7 +34,7 @@ Tested on 2026-12-28 on macOS 27.3 with `HOMIES_REHEARSAL=1 go test -run TestReh
 
 Not tested: aws, yarn, pnpm, docker, a complete login in the browser, and real accounts.
 
-Linux: the test suite passes in Debian trixie and Ubuntu 26.04 (both ARM) with gnome-keyring, see `test/Dockerfile`. The tools above were not tried there. Installing the release build, updating from an older one and removing it were checked with a stand-in tool on bare Debian trixie (ARM) and Alpine (ARM and x86-64), without a keyring.
+Linux: the test suite passes with gnome-keyring in Debian trixie on ARM (see `test/Dockerfile`) and in Ubuntu 26.04 on ARM and x86. GitHub runs it on x86 for every change. One of those runs failed because a keyring did not open. homies then refused to start, as it should. The cause is not known yet. The tools above were not tried there. Installing the release build, updating from an older one and removing it were checked with a stand-in tool on bare Debian trixie (ARM) and Alpine (ARM and x86-64), without a keyring.
 
 Windows: `run` and `enter` refuse to start, because the separate logon session is not built yet.
 
