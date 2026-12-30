@@ -194,16 +194,20 @@ func newContainer(s *Store, name string, args []string, out io.Writer) error {
 	case s.Containers[name] != nil:
 		return fmt.Errorf("container %q already exists", name)
 	}
-	dir := filepath.Dir(HomeDir(name))
-	if _, err := os.Lstat(dir); err == nil {
-		return fmt.Errorf("%s already exists and may hold old logins, move it away first", dir)
-	}
 	realHome, err := RealHome()
 	if err != nil {
 		return err
 	}
+	home := HomeDir(name)
+	if strings.Contains(realHome, `"`) || strings.Contains(home, `"`) {
+		return errors.New("home folder path contains a double quote, which shells cannot use")
+	}
+	dir := filepath.Dir(home)
+	if _, err := os.Lstat(dir); err == nil {
+		return fmt.Errorf("%s already exists and may hold old logins, move it away first", dir)
+	}
 	c := &Container{Color: *color}
-	if err := BuildHome(realHome, HomeDir(name), c); err != nil {
+	if err := BuildHome(realHome, home, c); err != nil {
 		return errors.Join(err, RemoveHome(dir))
 	}
 	s.Containers[name] = c
